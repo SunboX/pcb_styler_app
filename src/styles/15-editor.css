@@ -382,31 +382,35 @@ input[type='number'] {
     overflow: hidden;
 }
 .viewport {
-    overflow: auto;
-    /* One finger scrolls natively, ViewportZoom handles the pinch. */
+    position: relative;
+    /* ViewportZoom moves the board. Clipping also stops the browser from
+       scrolling to text that it finds inside the drawing. */
+    overflow: hidden;
+    overflow: clip;
+    cursor: grab;
+    /* One finger scrolls the page until the board was zoomed or moved. */
     touch-action: pan-x pan-y;
     -webkit-user-select: none;
     user-select: none;
     min-width: 0;
     min-height: 0;
-    display: grid;
-    grid-template-columns: calc(100% * var(--scale, 1));
-    grid-template-rows: calc(100% * var(--scale, 1));
-    place-content: safe center;
     background-image: radial-gradient(var(--dot) 0.8px, transparent 1px);
     background-size: 19px 19px;
     background-position: 50% 50%;
 }
 .viewport.can-pan {
-    cursor: grab;
+    touch-action: none;
 }
 .viewport.is-panning,
 .viewport.is-panning * {
     cursor: grabbing;
 }
 .pcb-canvas {
-    min-width: 0;
-    min-height: 0;
+    position: absolute;
+    left: calc(100% * var(--board-x, 0));
+    top: calc(100% * var(--board-y, 0));
+    width: calc(100% * var(--scale, 1));
+    height: calc(100% * var(--scale, 1));
     /* Scaling the padding too keeps layout and gesture transform identical. */
     padding: calc(1rem * var(--scale, 1));
     display: grid;

@@ -42,8 +42,10 @@ a desktop and a phone-sized viewport.
 4. For both formats switch sides, zoom, press the percentage to fit the board,
    and enter and leave the expanded canvas. Pinch the board on a touch screen
    and a trackpad. The spot between the fingers stays in place, the page keeps
-   its size and one finger still scrolls. With a mouse, scroll to zoom at the
-   pointer and drag the zoomed board. The drag must not highlight a component.
+   its size and one finger scrolls the page until the board was zoomed. With a
+   mouse, scroll far out and in again away from the middle. The spot below the
+   pointer must not move, also when passing 100%. Drag the board. The drag must
+   not highlight a component.
    Compare Manual, KiCad and Altium. In
    Manual, switch schemes, hide and restore a layer, and edit its colors.
 5. Highlight a component. Add, move and rotate a badge. Check the standalone

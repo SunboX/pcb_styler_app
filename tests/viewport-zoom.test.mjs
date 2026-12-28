@@ -57,21 +57,40 @@ test('moving both fingers moves the board with them', () => {
     assertClose(frame.boardSpot({ x: 280, y: 220 }), before)
 })
 
-test('pinching respects both limits and centers a small board', () => {
+test('zooming out and in again returns the board to its place', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { frame, zoom } = createViewport()
+    const point = { x: 130, y: 270 }
+    const spot = frame.boardSpot(point)
+    const start = frame.canvas.getBoundingClientRect()
+
+    // The board used to slide away at 100 percent, where it switched between
+    // being centered and following the pointer.
+    for (const [deltaY, steps] of [
+        [40, 20],
+        [-40, 60],
+        [40, 40]
+    ]) {
+        for (let i = 0; i < steps; i++) {
+            wheel(frame, point, deltaY)
+            if (i % 7 === 0) t.mock.timers.tick(500)
+            assertClose(frame.boardSpot(point), spot)
+        }
+    }
+    t.mock.timers.tick(500)
+    assertClose(zoom, { value: 100 })
+    assertClose(frame.canvas.getBoundingClientRect(), start)
+})
+
+test('zooming stops at the limits of ECAD Forge', () => {
     const { frame, zoom, reports } = createViewport()
-    pinch(frame, 20, 380)
-    assert.equal(zoom.value, 400)
+    pinch(frame, 10, 390)
+    assert.equal(zoom.value, 2000)
     assert.equal(reports.at(-1).canZoomIn, false)
 
-    pinch(frame, 380, 10)
-    assert.equal(zoom.value, 50)
+    pinch(frame, 390, 2)
+    assert.equal(zoom.value, 25)
     assert.equal(reports.at(-1).canZoomOut, false)
-    assertClose(frame.canvas.getBoundingClientRect(), {
-        left: 150,
-        top: 125,
-        width: 200,
-        height: 150
-    })
 })
 
 test('a pinch continues after the touched SVG was replaced', () => {
@@ -91,7 +110,54 @@ test('a pinch continues after the touched SVG was replaced', () => {
     assert.equal(detached.listenerCount, 0)
 })
 
-test('one finger and fingers outside the frame leave the zoom alone', () => {
+test('one finger scrolls the page until the board was zoomed', () => {
+    const { frame, zoom } = createViewport()
+    const swipe = () => {
+        frame.touch('touchstart', [finger(0, 200, 200)])
+        const move = frame.touch('touchmove', [finger(0, 240, 170)])
+        frame.touch('touchend', [], [0])
+        return move.defaultPrevented
+    }
+    assert.equal(swipe(), false)
+    assert.equal(frame.classList.contains('can-pan'), false)
+
+    pinch(frame, 100, 60)
+    assert.equal(frame.classList.contains('can-pan'), true)
+    const before = frame.boardSpot({ x: 200, y: 200 })
+    assert.equal(swipe(), true)
+    assertClose(frame.boardSpot({ x: 240, y: 170 }), before)
+    assert.equal(zoom.value, 60)
+    assert.equal(click(frame).stopped, true)
+
+    zoom.fit()
+    assert.equal(frame.classList.contains('can-pan'), false)
+})
+
+test('the remaining finger moves the board after a pinch', () => {
+    const { frame } = createViewport()
+    frame.touch('touchstart', [finger(0, 200, 200), finger(1, 300, 200)])
+    frame.touch('touchmove', [finger(0, 150, 200), finger(1, 350, 200)])
+    frame.touch('touchend', [finger(1, 350, 200)], [0])
+    const before = frame.boardSpot({ x: 350, y: 200 })
+    frame.touch('touchmove', [finger(1, 300, 230)])
+    frame.touch('touchend', [], [1])
+    assertClose(frame.boardSpot({ x: 300, y: 230 }), before)
+    assert.equal(frame.canvas.style.transform, '')
+})
+
+test('a trembling tap on a zoomed board stays a tap', () => {
+    const { frame } = createViewport()
+    pinch(frame, 100, 200)
+    const before = frame.canvas.getBoundingClientRect()
+    mouse(frame, 'pointerdown', 200, 200, { pointerType: 'touch' })
+    frame.touch('touchstart', [finger(0, 200, 200)])
+    frame.touch('touchmove', [finger(0, 204, 203)])
+    frame.touch('touchend', [], [0])
+    assertClose(frame.canvas.getBoundingClientRect(), before)
+    assert.equal(click(frame).stopped, false)
+})
+
+test('fingers outside the frame leave the zoom alone', () => {
     const { frame, zoom } = createViewport()
     frame.touch('touchstart', [finger(7, 10, 10), finger(0, 200, 200)], [0])
     const move = frame.touch('touchmove', [
@@ -102,25 +168,24 @@ test('one finger and fingers outside the frame leave the zoom alone', () => {
     assert.equal(zoom.value, 100)
 })
 
-test('scrolling zooms at the pointer as fast as in the 3D view', (t) => {
+test('every wheel event zooms by the step of ECAD Forge', (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const { frame, zoom } = createViewport()
     const point = { x: 180, y: 160 }
     const before = frame.boardSpot(point)
 
-    for (let i = 0; i < 10; i++)
-        assert.equal(wheel(frame, point, -100).defaultPrevented, true)
-    // OrbitControls divides by 0.95 for every 100 pixels.
-    assertClose(zoom, { value: 100 / 0.95 ** 10 })
+    // Trackpads and mouse wheels report very different distances.
+    for (const deltaY of [-1, -4, -120])
+        assert.equal(wheel(frame, point, deltaY).defaultPrevented, true)
+    wheel(frame, point, -2, { ctrlKey: true })
+    assertClose(zoom, { value: 100 / 0.97 ** 4 })
     assertClose(frame.boardSpot(point), before)
     t.mock.timers.tick(500)
     assert.equal(frame.canvas.style.transform, '')
     assertClose(frame.boardSpot(point), before)
 
-    wheel(frame, point, 1000)
-    assertClose(zoom, { value: 100 })
-    wheel(frame, point, -3, { deltaMode: 1 })
-    assertClose(zoom, { value: 100 / 0.95 ** 0.48 })
+    wheel(frame, point, 3)
+    assertClose(zoom, { value: 100 / 0.97 ** 3 })
 })
 
 test('sideways scrolling neither zooms nor reaches the page', () => {
@@ -131,20 +196,8 @@ test('sideways scrolling neither zooms nor reaches the page', () => {
     assert.equal(frame.canvas.style.transform, '')
 })
 
-test('a trackpad pinch follows the fingers through Ctrl plus wheel', (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] })
-    const { frame, zoom } = createViewport()
-    const point = { x: 180, y: 160 }
-    const before = frame.boardSpot(point)
-    for (let i = 0; i < 10; i++) wheel(frame, point, -5, { ctrlKey: true })
-    assert.equal(Math.round(zoom.value), 165)
-    assertClose(frame.boardSpot(point), before)
-})
-
-test('dragging with the mouse moves a zoomed board and swallows the click', () => {
+test('dragging with the mouse moves the board and swallows the click', () => {
     const { frame } = createViewport()
-    pinch(frame, 100, 200)
-    assert.equal(frame.classList.contains('can-pan'), true)
     const before = frame.boardSpot({ x: 250, y: 200 })
 
     mouse(frame, 'pointerdown', 250, 200)
@@ -186,7 +239,7 @@ test('scrolling during a drag keeps the board at the mouse', (t) => {
     const before = frame.boardSpot({ x: 250, y: 200 })
     mouse(frame, 'pointerdown', 250, 200)
     mouse(frame, 'pointermove', 270, 210)
-    wheel(frame, { x: 270, y: 210 }, -400)
+    for (let i = 0; i < 8; i++) wheel(frame, { x: 270, y: 210 }, -40)
     t.mock.timers.tick(500)
     mouse(frame, 'pointermove', 260, 190)
     assert.ok(zoom.value > 240)
@@ -225,9 +278,47 @@ test('zoom buttons use 25 percent steps and continue from a pinch', () => {
     pinch(frame, 100, 137)
     zoom.zoomOut()
     assert.equal(zoom.value, 125)
+    pinch(frame, 100, 380)
+    zoom.zoomIn()
+    assert.equal(zoom.value, 500)
+    zoom.zoomIn()
+    assert.equal(zoom.value, 600)
+    zoom.zoomOut()
+    zoom.zoomOut()
+    assert.equal(zoom.value, 400)
+    zoom.zoomOut()
+    assert.equal(zoom.value, 375)
     zoom.fit()
     assert.equal(zoom.value, 100)
-    assert.deepEqual([frame.scrollLeft, frame.scrollTop], [0, 0])
+    assertClose(frame.canvas.getBoundingClientRect(), {
+        left: 50,
+        top: 50,
+        width: 400,
+        height: 300
+    })
+})
+
+test('the visible middle stays in the middle when the frame grows', () => {
+    const { frame } = createViewport()
+    pinch(frame, 100, 220)
+    mouse(frame, 'pointerdown', 250, 200)
+    mouse(frame, 'pointermove', 180, 260)
+    mouse(frame, 'pointerup', 180, 260, { buttons: 0 })
+    const before = frame.boardSpot({ x: 250, y: 200 })
+    frame.clientWidth = 900
+    frame.clientHeight = 700
+    assertClose(frame.boardSpot({ x: 500, y: 400 }), before)
+})
+
+test('zooming works while the hidden frame has no size', () => {
+    const { frame, zoom } = createViewport()
+    frame.clientWidth = 0
+    frame.clientHeight = 0
+    zoom.zoomIn()
+    zoom.fit()
+    frame.clientWidth = 400
+    frame.clientHeight = 300
+    assertClose(frame.boardSpot({ x: 50, y: 50 }), { x: 0, y: 0 })
 })
 
 test('a second finger or a cancelled pointer releases a dragged badge', () => {
@@ -280,6 +371,8 @@ test('the viewport leaves pinching to the app and keeps touch scrolling', async 
     )
     const viewport = css.match(/\n\.viewport \{[^}]*\}/)?.[0] || ''
     assert.match(viewport, /touch-action:\s*pan-x pan-y/)
+    assert.match(viewport, /overflow:\s*clip/)
+    assert.match(css, /\.viewport\.can-pan \{\s*touch-action:\s*none/)
     const shell = await readFile(
         new URL('src/ui/StylerShell.mjs', root),
         'utf8'
@@ -459,11 +552,10 @@ class FakeNode {
     }
 }
 
-/** Frame with the grid layout, scroll limits and transforms of the editor. */
+/** Frame that places the canvas like the stylesheet of the editor. */
 class FakeFrame extends FakeNode {
     clientWidth = 400
     clientHeight = 300
-    #scroll = { x: 0, y: 0 }
     #properties = new Map()
 
     /** Creates the frame and its canvas. */
@@ -486,38 +578,19 @@ class FakeFrame extends FakeNode {
         this.canvas.getBoundingClientRect = () => this.#boardRect()
     }
 
-    /** Layout scale from the custom property. */
-    get #scale() {
-        return Number(this.#properties.get('--scale') || 1)
-    }
-
-    /** Horizontal scroll position. */
-    get scrollLeft() {
-        return this.#scroll.x
-    }
-
-    set scrollLeft(value) {
-        this.#scroll.x = this.#limit(value, this.clientWidth)
-    }
-
-    /** Vertical scroll position. */
-    get scrollTop() {
-        return this.#scroll.y
-    }
-
-    set scrollTop(value) {
-        this.#scroll.y = this.#limit(value, this.clientHeight)
-    }
-
-    /** Limits a scroll position to the available range. */
-    #limit(value, size) {
-        const end = Math.max(0, size * (this.#scale - 1))
-        return Math.min(end, Math.max(0, value))
+    /** Reads one numeric custom property. */
+    #number(name, fallback) {
+        return Number(this.#properties.get(name) ?? fallback)
     }
 
     /** Position of the frame on the screen. */
     getBoundingClientRect() {
-        return { left: 50, top: 50, width: 400, height: 300 }
+        return {
+            left: 50,
+            top: 50,
+            width: this.clientWidth,
+            height: this.clientHeight
+        }
     }
 
     /** Relative board position below a screen point. */
@@ -529,19 +602,20 @@ class FakeFrame extends FakeNode {
         }
     }
 
-    /** Screen position of the board including scroll and transform. */
+    /** Screen position of the board including the transform. */
     #boardRect() {
         const [x, y, factor] = this.canvas.style.transform
             ? this.canvas.style.transform
                   .match(/-?[\d.]+(?:e-?\d+)?/g)
                   .map(Number)
             : [0, 0, 1]
-        const free = Math.max(0, 1 - this.#scale) / 2
+        const scale = this.#number('--scale', 1)
+        const { clientWidth: width, clientHeight: height } = this
         return {
-            left: 50 + this.clientWidth * free - this.#scroll.x + x,
-            top: 50 + this.clientHeight * free - this.#scroll.y + y,
-            width: this.clientWidth * this.#scale * factor,
-            height: this.clientHeight * this.#scale * factor
+            left: 50 + width * this.#number('--board-x', 0) + x,
+            top: 50 + height * this.#number('--board-y', 0) + y,
+            width: width * scale * factor,
+            height: height * scale * factor
         }
     }
 }

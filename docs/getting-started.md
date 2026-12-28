@@ -41,9 +41,10 @@ colors.
    opacity, border color and width where available. Pad holes and via holes
    have independent controls.
 3. Choose **Front** or **Back** to see either side of the board. The minus
-   and plus buttons change the zoom from 50% to 400%. As in 3D, you can also
-   scroll or pinch to zoom at the pointer. Drag a zoomed board with the mouse
-   or with one finger to move it. Press the percentage to fit the board.
+   and plus buttons change the zoom from 25% to 2000%. As in ECAD Forge, you
+   can also scroll or pinch to zoom at the pointer. Drag with the mouse to move
+   the board, or with one finger after zooming. Press the percentage to fit the
+   board.
    Expand the canvas to use the available screen, then press the same control
    again or use **Escape** to return to the editor.
 4. Hover over a component to inspect it. Click to keep a highlight or click it
