@@ -5,6 +5,8 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 # PCB Styler
 
+[![AI-assisted PRs welcome](https://img.shields.io/badge/AI--assisted_PRs-welcome-brightgreen)](AI_POLICY.md)
+
 [Open PCB Styler](https://pcb-styler.app/) to turn a KiCad or Altium board
 into an annotated assembly drawing. The browser reads your design locally.
 You can try the editor without an account or a board file.
