@@ -87,9 +87,8 @@
 .altium-output
     .pcb-svg:not(.pcb-svg--altium-preview, .pcb-svg--kicad-preview)
     .pcb-text {
+    /* Size, family and weight stay in the SVG: a rule here would win over the
+       attributes that carry the font authored in the board file. */
     fill: #2a2a2a;
-    font-family: var(--font-ui);
-    font-size: 29px;
-    font-weight: 700;
     pointer-events: none;
 }

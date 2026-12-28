@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { AltiumPcbSvgRenderer } from '../src/ui/AltiumPcbSvgRenderer.mjs'
 import {
@@ -215,6 +216,46 @@ test('Altium inverted legends retain black mask glyphs even when they match a de
         markup,
         /class="pcb-text__knockout-glyphs"[^>]*fill="#000"[^>]*>U1<\/text>/u
     )
+})
+
+test('Altium legends keep the font of the board file in every 2D profile', async () => {
+    const board = createAltiumBoard()
+    board.pcb.primitiveLayers = [{ layerId: 33, name: 'Top Overlay' }]
+    board.pcb.texts = [
+        {
+            layerId: 33,
+            x: 100,
+            y: 120,
+            height: 70,
+            text: 'connect.theWorld()',
+            fontType: 1,
+            fontFamily: 'Consolas',
+            fontWeight: 700,
+            fontMetrics: { emScaleFromPcbHeight: 0.854 }
+        }
+    ]
+    for (const renderPreset of ['manual', 'kicad', 'altium']) {
+        const tag = AltiumPcbSvgRenderer.render(board, { renderPreset }).match(
+            /<text class="pcb-text [^>]*>(?=connect\.theWorld\(\)<)/u
+        )?.[0]
+        assert.ok(tag, renderPreset)
+        assert.match(tag, /font-size="59\.78"/u)
+        assert.match(tag, /font-family="Consolas"/u)
+    }
+
+    // Any stylesheet rule wins over these attributes and would resize or
+    // replace the legend in the app while the exported SVG stays correct.
+    const styles = new URL('../src/styles/', import.meta.url)
+    for (const file of await readdir(styles)) {
+        const css = await readFile(new URL(file, styles), 'utf8')
+        const rules = css
+            .replace(/\/\*[\s\S]*?\*\//gu, '')
+            .matchAll(/([^{}]+)\{([^{}]*)\}/gu)
+        for (const [, selector, declarations] of rules) {
+            if (!/\.pcb-text(?![\w-])/u.test(selector)) continue
+            assert.doesNotMatch(declarations, /(?:^|[;\s])font(?:-|:)/u, file)
+        }
+    }
 })
 
 test('Altium silkscreen regions render once even without any copper regions', () => {

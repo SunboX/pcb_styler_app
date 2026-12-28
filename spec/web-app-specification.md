@@ -41,7 +41,8 @@ exports. The application works without an account or analytics consent.
    hidden. Both tabs offer the same four color tiles under **Manual**.
    In 2D keep **Default** and indicate custom layer styles. The **KiCad**
    and **Altium** presets show a fixed palette for both board formats.
-   Preserve manual colors when switching.
+   Preserve manual colors when switching. Board legends keep the font size,
+   family and weight of the board file in every profile and in exports.
 2. Use an eye control for layer visibility. Offer fill color, opacity,
    border color and width where applicable. Keep pad and via drill controls
    separate. Reflect changes in the preview and exported images. In 2D,

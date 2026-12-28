@@ -71,6 +71,10 @@ only the fill. The upper path draws Edge.Cuts with round joins. The SVG
 stores the join and width so the editor, SVG and PNG share one outline.
 Manual mode defaults to 18 mil and both editor presets use 4 mil.
 
+Altium legends carry their size, family and weight as SVG attributes. App
+stylesheets must not set font properties on `.pcb-text`: a CSS rule wins over
+these attributes, so the editor would differ from the board file and exports.
+
 Both render paths omit redundant semantic JSON sidecars. The KiCad adapter
 keeps one copy of each XML pad number. Before SVG or PNG export, the Altium
 scene loses its HTML wrapper and receives the SVG namespace. This also applies
