@@ -102,6 +102,8 @@ exports. The application works without an account or analytics consent.
    without affecting the editor or PNG. Save this choice in the project ZIP.
    Omit transient hover from all downloads. Allow cancellation and report
    conversion failures.
+   In GLB files, show pads over tracks and tracks over pours without mixed
+   colors in common viewers. Keep the dimensions in STEP files exact.
 4. Where `navigator.modelContext.registerTool` is available, expose the
    [WebMCP tools](../docs/webmcp.md) for active board state, styling,
    annotations and image export. The app must also start without WebMCP.

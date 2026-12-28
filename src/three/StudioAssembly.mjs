@@ -17,6 +17,13 @@ import { AssemblyHighlights } from './AssemblyHighlights.mjs'
 /** Writes physical assemblies from the same prepared scene that drives the 3D tab. */
 export class StudioAssembly {
     /**
+     * Distance in mil between copper surfaces of different colors in a GLB file.
+     * Six micrometers are too little to see, but enough for the depth buffers
+     * of common viewers, whose near and far planes lie far apart.
+     */
+    static #SURFACE_STEP = 0.25
+
+    /**
      * @param {{description: object, style: object, annotations?: object, format: 'step'|'glb', name: string, preset?: string, onProgress?: (percent: number) => void}} options
      * @returns {Promise<{bytes: Uint8Array, contentType: string, diagnostics: object[], meshCount: number}>}
      */
@@ -45,9 +52,14 @@ export class StudioAssembly {
         )
         if (!meshes.length) throw new Error('No geometry to export.')
 
+        const isGlb = format === 'glb'
+        const colored = StudioAssembly.#colorMeshes(meshes, style, format)
         const assembly = {
             name: PcbAssemblyMeshUtils.safeName(name) || 'pcb-assembly',
-            meshes: StudioAssembly.#colorMeshes(meshes, style, format)
+            // CAD programs measure a STEP file, so its dimensions stay exact.
+            meshes: isGlb
+                ? colored.map((mesh) => StudioAssembly.#separateSurface(mesh))
+                : colored
         }
         if (annotations && style.exportAnnotations !== false) {
             const marked = AssemblyHighlights.apply(
@@ -60,7 +72,6 @@ export class StudioAssembly {
             )
         }
         onProgress?.(80)
-        const isGlb = format === 'glb'
         const bytes = isGlb
             ? PcbAssemblyGltfWriter.write({
                   ...assembly,
@@ -151,6 +162,63 @@ export class StudioAssembly {
                 color: copper[2] === 'fill' ? face.fills : face.tracks
             }
         })
+    }
+
+    /**
+     * Keep surfaces of different colors apart. All copper of a board has one
+     * height, and the wall of a plated hole coincides with the one in the board.
+     * Viewers would show jagged pieces of both colors there. From the inside
+     * out, the order is pours, tracks with texts, and pads, as in 2D.
+     * @param {{name: string, vertices: number[][]}} mesh Mesh in mils. The middle of the board lies at zero height.
+     * @returns {object} The mesh itself, or a copy with moved vertices.
+     */
+    static #separateSurface(mesh) {
+        const [, copper, pad, via] =
+            /^(?:(copper-(?:top|bottom)-(?:track|arc|text))|(pad)|(via))-/u.exec(
+                mesh.name
+            ) || []
+        if (via) return StudioAssembly.#insetWalls(mesh)
+        if (!copper && !pad) return mesh
+
+        const rise = StudioAssembly.#SURFACE_STEP * (pad ? 2 : 1)
+        const outside = mesh.vertices.reduce(
+            (height, [, , z]) => Math.max(height, Math.abs(z)),
+            0
+        )
+        return {
+            ...mesh,
+            vertices: mesh.vertices.map(([x, y, z]) => [
+                x,
+                y,
+                Math.abs(z) === outside ? z + Math.sign(z) * rise : z
+            ])
+        }
+    }
+
+    /** Move the plating towards the axis of its hole, in front of the drilled wall. */
+    static #insetWalls(mesh) {
+        const [centerX, centerY] = [0, 1].map((axis) => {
+            let low = Infinity
+            let high = -Infinity
+            for (const vertex of mesh.vertices) {
+                low = Math.min(low, vertex[axis])
+                high = Math.max(high, vertex[axis])
+            }
+            return (low + high) / 2
+        })
+        return {
+            ...mesh,
+            vertices: mesh.vertices.map(([x, y, z]) => {
+                const radius = Math.hypot(x - centerX, y - centerY)
+                const scale =
+                    1 - StudioAssembly.#SURFACE_STEP / Math.max(radius, 1)
+                return [
+                    centerX + (x - centerX) * scale,
+                    centerY + (y - centerY) * scale,
+                    z
+                ]
+            })
+        }
     }
 
     /** GLB allows separate wall and face materials without changing any vertex or adding solids. */

@@ -128,6 +128,9 @@ shades them using the live mask and nearby covered pour colors on each face.
 `StudioAppearance.palette` always starts tracks and pours with different
 materials. The viewer then lifts covered tracks slightly above the pours, so
 both can take any color later without mixing in the depth buffer.
+`StudioAssembly` does the same for GLB files: tracks, copper texts and pads rise
+in steps of 0.25 mil over the pours, and the plating of holes moves inwards by
+the same amount. STEP files keep the exact dimensions for measurements in CAD.
 It draws silkscreen only on the face towards the camera, so raised ink on
 the opposite side stays behind the edge during rotation and PNG export.
 The canvas drop shadow follows the projected light.
