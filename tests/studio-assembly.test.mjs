@@ -148,7 +148,28 @@ test('GLB keeps copper surfaces of different colors apart while STEP stays exact
             holeDiameter: 0
         }
     ]
-    detail.vias = [{ x: 0, y: 0, diameter: 30, holeDiameter: 16 }]
+    detail.arcs = layers.map(([, layerCode]) => ({
+        layerCode,
+        x: 0,
+        y: 0,
+        radius: 90,
+        width: 10,
+        startAngle: 0,
+        sweepAngle: 90
+    }))
+    detail.copperTexts = layers.map(([, layerCode]) => ({
+        layerCode,
+        x: -100,
+        y: -100,
+        value: 'L',
+        sizeX: 60,
+        sizeY: 60,
+        thickness: 8
+    }))
+    detail.vias = [
+        { x: 0, y: 0, diameter: 30, holeDiameter: 16 },
+        { x: -180, y: 0, diameter: 30, holeDiameter: 0 }
+    ]
     const before = structuredClone(options.description)
 
     const glb = await StudioAssembly.create({ ...options, format: 'glb' })
@@ -165,25 +186,31 @@ test('GLB keeps copper surfaces of different colors apart while STEP stays exact
         return { min: place(min), max: place(max) }
     }
     const mil = 0.0000254
-    const heights = layers.map(([side], index) =>
-        ['copper-SIDE-fill-', 'copper-SIDE-track-', 'pad-SIDE-'].map((name) => {
-            const { min, max } = boundsOf(
-                name.replace('SIDE', side) +
-                    (name.startsWith('pad') ? 1 : index + 1)
-            )
-            return (side === 'top' ? max[1] : -min[1]) / mil
-        })
-    )
-    for (const [fill, track, pad] of heights) {
-        // Half of the board and the copper, which has one height in the scene.
-        assert.ok(Math.abs(fill - 32.2) < 0.01, `pour ${fill}`)
-        assert.ok(track - fill > 0.2 && track - fill < 0.3, `track ${track}`)
-        assert.ok(pad - track > 0.2 && pad - track < 0.3, `pad ${pad}`)
+    for (const [index, [side]] of layers.entries()) {
+        const copper = 'copper-' + side + '-'
+        for (const [name, rise] of [
+            [copper + 'fill-' + (index + 1), 0],
+            [copper + 'track-' + (index + 1), 0.25],
+            [copper + 'arc-' + (index + 1), 0.25],
+            [copper + 'text-' + (index + 1), 0.25],
+            ['pad-' + side + '-1', 0.5]
+        ]) {
+            const { min, max } = boundsOf(name)
+            const outer = (side === 'top' ? max[1] : -min[1]) / mil
+            const inner = (side === 'top' ? min[1] : -max[1]) / mil
+            assert.ok(Math.abs(outer - 32.2 - rise) < 0.001, name)
+            assert.ok(Math.abs(inner - 30) < 0.001, name)
+        }
     }
-    // The plating stands in front of the wall that the drill leaves in the board.
-    const via = boundsOf('via-1')
-    const width = (via.max[0] - via.min[0]) / mil
-    assert.ok(width > 29 && width < 29.7, `via ${width}`)
+    // Only drilled vias have plating to move towards the drill axis.
+    for (const [name, diameter] of [
+        ['via-1', 29.5],
+        ['via-2', 30]
+    ]) {
+        const { min, max } = boundsOf(name)
+        const width = (max[0] - min[0]) / mil
+        assert.ok(Math.abs(width - diameter) < 0.001, `${name} width ${width}`)
+    }
 
     const step = new TextDecoder().decode(
         (await StudioAssembly.create({ ...options, format: 'step' })).bytes

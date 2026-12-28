@@ -6,7 +6,7 @@ import { Euler, Quaternion, MathUtils } from 'three'
 /** Carry the viewer's origin repair into exports so labels stay over their packages. */
 export class AssemblyPlacements {
     /**
-     * The 2.2.19 viewer can turn an off-centre embedded STEP model by 180 degrees
+     * The viewer can turn an off-centre embedded STEP model by 180 degrees
      * while loading it. Its assembly writer only knows the authored transform.
      * Read the actual model-local rotation once, before the user moves the camera.
      * @param {object} description Prepared, unmodified PCB.

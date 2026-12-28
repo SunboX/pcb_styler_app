@@ -128,10 +128,7 @@ shades them using the live mask and nearby covered pour colors on each face.
 `StudioAppearance.palette` always starts tracks and pours with different
 materials. The viewer then lifts covered tracks slightly above the pours, so
 both can take any color later without mixing in the depth buffer.
-`StudioAssembly` does the same for GLB files: tracks, copper texts and pads rise
-in steps of 0.25 mil over the pours, and the plating of holes moves inwards by
-the same amount. STEP files keep the exact dimensions for measurements in CAD.
-It draws silkscreen only on the face towards the camera, so raised ink on
+The viewer draws silkscreen only on the face towards the camera, so raised ink on
 the opposite side stays behind the edge during rotation and PNG export.
 The canvas drop shadow follows the projected light.
 PNG export waits for the model completion event, renders synchronously
@@ -154,6 +151,14 @@ with an off-center origin. It checks the owner, anchor and actual rotation
 without changing the original PCB. `StudioAssembly` uses the assembly builder and
 writers from `pcb-scene3d-viewer`. It transfers the result buffer and model
 warnings to the UI. Cancelling or opening another board terminates the worker.
+
+For GLB only, `StudioAssembly` requests `separateCopperSurfaces` from
+`PcbAssemblyGeometryBuilder` in `pcb-scene3d-viewer` 2.2.20. On both faces
+the builder raises tracks, arcs and copper lettering by 0.25 mil above
+pours and pads by 0.5 mil. It moves plating towards the original drill
+axis, even if a cut splits the wall. Undrilled vias keep their diameter.
+The app colors the resulting meshes and places annotations on them.
+STEP uses the original dimensions for CAD measurements.
 
 When `studio.exportAnnotations` is enabled, the worker receives the selected
 part indices, badge data and colors. `AssemblyHighlights` colors the matching

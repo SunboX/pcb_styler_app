@@ -90,7 +90,10 @@ a desktop and a phone-sized viewport.
   cross completely, as in 2D, without flickering pieces of either color.
 - Open a GLB export of the same demo in another viewer. Zoom out and orbit.
   Pads must cover tracks, tracks must cover pours, and the walls of vias must
-  stay evenly gold.
+  stay evenly gold. Check both faces. The GLB offsets above pours must
+  be 6.35 µm for tracks, arcs and copper lettering and 12.7 µm for pads.
+  Verify that undrilled vias keep their diameter and STEP keeps the
+  original copper height.
 - Turn off **Show solder** on both examples and inspect the exposed pads and
   component terminals. Check the PNG. Hide and restore components, change the
   preset and reopen the ZIP. Solder must remain off until enabled. A project
