@@ -88,6 +88,9 @@ a desktop and a phone-sized viewport.
 - Zoom in on the tracks beside the tantalum capacitor of the Altium demo and
   orbit slowly, down to a flat angle. Tracks must cover the pours that they
   cross completely, as in 2D, without flickering pieces of either color.
+- Open a GLB export of the same demo in another viewer. Zoom out and orbit.
+  Pads must cover tracks, tracks must cover pours, and the walls of vias must
+  stay evenly gold.
 - Turn off **Show solder** on both examples and inspect the exposed pads and
   component terminals. Check the PNG. Hide and restore components, change the
   preset and reopen the ZIP. Solder must remain off until enabled. A project
