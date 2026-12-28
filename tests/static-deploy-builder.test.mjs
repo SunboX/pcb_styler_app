@@ -29,11 +29,15 @@ test('static deploy contains self-hosted browser bundles and legal pages', async
     assert.ok(index.includes('/style.css?v=' + version))
     assert.ok(index.includes('/main.mjs?v=' + version))
     assert.ok(index.includes('/demo/copper.webp?v=' + version))
-    const preview = 'og/pcb-styler-colors.png'
+    const preview = 'og/pcb-styler-boards.png'
     assert.ok(
         index.includes('content="https://pcb-styler.app/' + preview + '"')
     )
     const png = await readFile(path.join(outputRoot, preview))
+    assert.deepEqual(
+        png,
+        await readFile(path.join(projectRoot, 'src', preview))
+    )
     assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a')
     assert.equal(png.readUInt32BE(16), 1200)
     assert.equal(png.readUInt32BE(20), 630)

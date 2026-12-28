@@ -13,9 +13,10 @@ ships `robots.txt` and `sitemap.xml` from `src/`.
 ## Link previews
 
 The Open Graph and Twitter tags in `src/index.html` point to the same
-1200 × 630 PNG at `/og/pcb-styler-colors.png`. The three boards show the
-[KiCad example](../src/demo/NOTICE.md) in copper, jade and blue. The static
-build copies the finished image. Use a new filename for replacement artwork
+1200 × 630 PNG at `/og/pcb-styler-boards.png`. The preview shows the
+[KiCad example](../src/demo/NOTICE.md) with components on the front board.
+The render uses KiCad’s front copper, solder mask and silkscreen plots.
+The static build copies the finished image. Use a new filename for replacement artwork
 and update both sets of tags, including the image descriptions.
 
 ## Code-owned checks
