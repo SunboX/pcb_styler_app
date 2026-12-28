@@ -9,13 +9,11 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { AssemblyHighlights } from './AssemblyHighlights.mjs'
 import { AssemblyJob } from './AssemblyJob.mjs'
-import { AssemblyPlacements } from './AssemblyPlacements.mjs'
 import { BoardScene } from './BoardScene.mjs'
 import { StudioAppearance } from './StudioAppearance.mjs'
 import { StudioBadges } from './StudioBadges.mjs'
 import { StudioHighlights } from './StudioHighlights.mjs'
 import { StudioPointer } from './StudioPointer.mjs'
-import { StudioSolder } from './StudioSolder.mjs'
 
 /** One local Three.js workspace per loaded PCB, retained across tab switches. */
 export class BoardStudio {
@@ -28,8 +26,6 @@ export class BoardStudio {
     #controls
     #style
     #frame
-    #observer
-    #autoFit = true
     #painted
     #filter
     #disposed = false
@@ -56,6 +52,7 @@ export class BoardStudio {
             this.#finish = resolve
         })
         this.#runtime = new PcbScene3dRuntime(node, scene, {
+            fitToView: true,
             loadRuntimeModules: () => this.#modules(),
             // Keep the editor's multi-selection authoritative over the viewer's single pick.
             setSelection: () => this.#runtime?.setSelectedDesignator(''),
@@ -74,13 +71,14 @@ export class BoardStudio {
                 if (!this.#disposed) progress(row.overall)
             }
         })
+        BoardStudio.applyVisibility(this.#runtime, this.#style, true)
         const result = await loaded
         this.#finish = null
         if (this.#disposed) return
         if (result !== 'complete' || !this.#renderer)
             throw new Error('3D initialization failed')
-        this.#description = AssemblyPlacements.resolve(description, this.#scene)
-        this.#components()
+        this.#description = description
+        BoardStudio.applyVisibility(this.#runtime, this.#style)
         this.#highlights = new StudioHighlights(
             this.#scene,
             description,
@@ -98,22 +96,12 @@ export class BoardStudio {
         })
         this.#painted = null
         this.#apply()
-        // The runtime's earlier observer updates the aspect first. Keep
-        // the whole board visible until the user takes over the camera.
-        this.#observer = new ResizeObserver(() => {
-            if (this.#autoFit && node.clientWidth && node.clientHeight)
-                this.#fit()
-        })
-        this.#observer.observe(node)
-        if (node.clientWidth && node.clientHeight) this.#fit()
     }
 
     /** Bind only this viewer's Three.js objects via the public runtime factory. */
     #modules() {
         const studio = this
         class StudioScene extends THREE.Scene {
-            #solder = new StudioSolder()
-
             /** Capture the scene on first draw, including the runtime's camera and WebGL canvas. */
             onBeforeRender(renderer, scene, camera) {
                 if (!studio.#renderer) {
@@ -122,7 +110,6 @@ export class BoardStudio {
                     studio.#camera = camera
                     StudioAppearance.light(this, renderer, studio.#style)
                 }
-                this.#solder.apply(this, studio.#style, !!studio.#finish)
                 studio.#highlights?.apply(
                     studio.#saving
                         ? {
@@ -148,9 +135,6 @@ export class BoardStudio {
             constructor(camera, canvas) {
                 super(camera, canvas)
                 studio.#controls = this
-                this.addEventListener('start', () => {
-                    studio.#autoFit = false
-                })
             }
         }
         return {
@@ -159,78 +143,26 @@ export class BoardStudio {
         }
     }
 
-    /** Display embedded parts and generated fallback packages together. */
-    #components() {
-        const visible = this.#style.components
-        if (!visible) this.#runtime.setSelectedDesignator('')
-        this.#scene.traverse((node) => {
-            if (node.userData?.scene3dSelection?.sourceType === 'static-body')
-                node.parent.visible = visible
+    /** Restore switches before the first frame and add fallback packages once models finish. */
+    static applyVisibility(runtime, style, loading = false) {
+        if (!style.components) runtime.setSelectedDesignator('')
+        runtime.setToggles({
+            'static-bodies': style.components,
+            'external-models': style.components,
+            'fallback-bodies': style.components && !loading,
+            solder: style.components && style.solder
         })
-        this.#runtime.setToggle('external-models', visible)
-        this.#runtime.setToggle('fallback-bodies', visible)
     }
 
-    /** Fit the real board, including packages, with breathing room for the drop shadow. */
-    #fit() {
-        const camera = this.#camera
-        if (!camera) return
-        // A single enclosing box invents empty corners above the PCB and
-        // below connectors. Project individual part boxes to fit narrow phones.
-        const projection = new THREE.Matrix4().multiplyMatrices(
-            camera.projectionMatrix,
-            camera.matrixWorldInverse
-        )
-        const box = new THREE.Box3()
-        const matrix = new THREE.Matrix4()
-        let radius = 0
-        this.#scene.traverseVisible((node) => {
-            if (!node.isMesh) return
-            const geometry = node.isInstancedMesh ? node : node.geometry
-            if (!geometry.boundingBox) geometry.computeBoundingBox()
-            if (geometry.boundingBox.isEmpty()) return
-            matrix.multiplyMatrices(projection, node.matrixWorld)
-            box.copy(geometry.boundingBox).applyMatrix4(matrix)
-            radius = Math.max(
-                radius,
-                Math.abs(box.min.x),
-                Math.abs(box.max.x),
-                Math.abs(box.min.y),
-                Math.abs(box.max.y)
-            )
-        })
-        if (!Number.isFinite(radius) || radius < 0.01) return
-        camera.zoom = THREE.MathUtils.clamp(
-            (camera.zoom * 0.9) / radius,
-            0.06,
-            12
-        )
-        camera.updateProjectionMatrix()
-        this.#draw()
-    }
-
-    /** Reset the inspection angle before moving between faces, even when panned. */
+    /** Reset the camera and fit all visible parts in the requested view. */
     preset(value = this.#preset) {
-        if (!this.#camera) return
-        this.#autoFit = true
         this.#preset = value
-        this.#camera.zoom = 1
-        this.#runtime.setPreset('isometric')
-        if (value !== 'isometric') this.#runtime.setPreset(value)
-        this.#fit()
+        this.#runtime?.setPreset(value, { fit: true })
     }
 
     /** Keyboard-accessible magnification independent of touch and orbit input. */
     zoom(factor) {
-        if (!this.#camera) return
-        this.#autoFit = false
-        this.#camera.zoom = THREE.MathUtils.clamp(
-            this.#camera.zoom * factor,
-            0.06,
-            12
-        )
-        this.#camera.updateProjectionMatrix()
-        this.#draw()
+        this.#runtime?.zoomBy(factor)
     }
 
     /** Determine the visible face after orbiting, independent of the last preset button. */
@@ -253,8 +185,10 @@ export class BoardStudio {
     update(style) {
         const old = this.#style
         this.#style = style
-        if (!this.#renderer || this.#disposed) return
-        if (old.components !== style.components) this.#components()
+        if (!this.#runtime || this.#disposed) return
+        if (old.components !== style.components || old.solder !== style.solder)
+            BoardStudio.applyVisibility(this.#runtime, style, !!this.#finish)
+        if (!this.#renderer) return
         if (!this.#frame)
             this.#frame = requestAnimationFrame(() => {
                 this.#frame = null
@@ -366,7 +300,6 @@ export class BoardStudio {
         this.#description = null
         this.#finish?.('cancelled')
         if (this.#frame) cancelAnimationFrame(this.#frame)
-        this.#observer?.disconnect()
         this.#pointer?.dispose()
         this.#badges?.dispose()
         this.#highlights?.dispose()

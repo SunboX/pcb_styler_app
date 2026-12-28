@@ -173,7 +173,21 @@ test('GLB keeps copper surfaces of different colors apart while STEP stays exact
     const before = structuredClone(options.description)
 
     const glb = await StudioAssembly.create({ ...options, format: 'glb' })
-    const { nodes, meshes, accessors } = documentOf(glb.bytes)
+    const { nodes, meshes, accessors, materials } = documentOf(glb.bytes)
+    for (const [face, index] of [
+        ['top', 1],
+        ['bottom', 2]
+    ]) {
+        const color = (kind) => {
+            const node = nodes.find(
+                (n) => n.name === 'copper-' + face + '-' + kind + '-' + index
+            )
+            const primitive = meshes[node.mesh].primitives[0]
+            return materials[primitive.material].pbrMetallicRoughness
+                .baseColorFactor
+        }
+        assert.deepEqual(color('text'), color('track'))
+    }
     /** Bounds in mils. The board lies in the XZ plane of a glTF file. */
     const boundsOf = (name) => {
         const node = nodes.find((entry) => entry.name === name)
@@ -279,6 +293,12 @@ test('KiCad WRL models keep their physical pitch and a DNF part stays unpopulate
         bytes
     }))
     const scene = await BoardScene.create({ ...snapshot, modelAssets })
+    assert.equal(scene.externalPlacements.length, 29)
+    assert.ok(
+        scene.externalPlacements.every(
+            ({ externalModel }) => externalModel.file instanceof Blob
+        )
+    )
     const result = await StudioAssembly.create({
         name: 'rp-assembly',
         description: structuredClone(scene),

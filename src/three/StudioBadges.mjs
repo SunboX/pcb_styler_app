@@ -28,9 +28,9 @@ export class StudioBadges {
         this.#center = { x: centerX, y: centerY }
         this.#halfThickness = thicknessMil / 2
         this.#units = snapshot.sourceFormat === 'altium' ? 1 : milPerMm
-        // The KiCad preparator already flips Y, whereas the Altium viewer
-        // mirrors its scene graph. The bottom inspection preset also changes
-        // the up vector and is distinct from orbiting underneath the board.
+        // Source drawing coordinates increase downwards. Use the runtime's
+        // orientation for the bottom preset, which has a different up vector
+        // from an orbit underneath the board.
         const orientation = PcbScene3dRuntime.resolveViewScale(
             'top',
             description

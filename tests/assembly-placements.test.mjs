@@ -13,7 +13,6 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { BoardFileLoader } from '../src/core/BoardFileLoader.mjs'
 import { StudioSettings } from '../src/core/StudioSettings.mjs'
-import { AssemblyPlacements } from '../src/three/AssemblyPlacements.mjs'
 import { BoardScene } from '../src/three/BoardScene.mjs'
 import { StudioAssembly } from '../src/three/StudioAssembly.mjs'
 
@@ -53,14 +52,10 @@ test('An embedded Altium package with an off-centre origin stays under its badge
     const center = new THREE.Box3()
         .setFromObject(root, true)
         .getCenter(new THREE.Vector3())
-    const prepared = AssemblyPlacements.resolve(description, root)
-    assert.equal(chip.modelTransform.rotationDeg.z, 0)
-    assert.equal(
-        prepared.externalPlacements[0].modelTransform.rotationDeg.z,
-        180
-    )
+    // Export directly from scene data, independently of the preview's Three.js objects.
+    assert.equal(chip.externalModel.preserveSourceOrigin, true)
     const result = await StudioAssembly.create({
-        description: prepared,
+        description,
         style: StudioSettings.normalize(),
         format: 'glb',
         name: 'U2',

@@ -379,3 +379,26 @@ function createUnusedAltiumParser() {
         }
     }
 }
+
+test('Repeated references get separate selection keys without changing their labels', async () => {
+    const board = createAltiumBoard('pair.PcbDoc')
+    board.pcb.components = [0, 1].map((componentIndex) => ({
+        componentIndex,
+        designator: 'R3'
+    }))
+    const loader = new BoardFileLoader({
+        altiumParser: { parseArrayBuffer: () => board }
+    })
+    const result = await loader.loadEntries([
+        { name: 'pair.PcbDoc', bytes: Uint8Array.of(1) }
+    ])
+    const parts = result.board.pcb.components
+    assert.deepEqual(
+        parts.map((p) => p.designator),
+        ['R3', 'R3']
+    )
+    assert.deepEqual(
+        parts.map((p) => p.componentKey || p.designator),
+        ['R3', 'R3#2']
+    )
+})

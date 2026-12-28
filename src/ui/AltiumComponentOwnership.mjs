@@ -394,7 +394,8 @@ function componentHitAreaArea(bounds) {
  * @returns {string}
  */
 export function componentFootprintId(component, index = 0) {
-    return 'altium:' + (componentDesignator(component) || String(index))
+    const key = component?.componentKey || componentDesignator(component)
+    return 'altium:' + (key || String(index))
 }
 
 /**

@@ -3,7 +3,8 @@
 
 import { strFromU8 } from 'fflate'
 import { KicadProjectLoader } from 'kicad-toolkit/extensions'
-import { AltiumParser } from 'altium-toolkit/extensions'
+import { AltiumExtensionResolver } from 'altium-toolkit/extensions'
+import { Parser as AltiumParser } from 'altium-toolkit/parser'
 import { ModelAssets } from './ModelAssets.mjs'
 import { ProjectArchive } from './ProjectArchive.mjs'
 
@@ -22,7 +23,9 @@ export class BoardFileLoader {
      */
     constructor(dependencies = {}) {
         this.#kicadLoader = dependencies.kicadLoader || KicadProjectLoader
-        this.#altiumParser = dependencies.altiumParser || AltiumParser
+        this.#altiumParser = dependencies.altiumParser || {
+            parseArrayBuffer: BoardFileLoader.#parseAltium
+        }
     }
 
     /**
@@ -206,6 +209,21 @@ export class BoardFileLoader {
     }
 
     /**
+     * Keep one native board for both views, with the original model placement
+     * and font metrics preserved by the toolkit's full decoder.
+     * @param {string} fileName Board file name.
+     * @param {ArrayBuffer} data Original bytes.
+     * @returns {object|null} Board document for rendering.
+     */
+    static #parseAltium(fileName, data) {
+        const document = AltiumParser.parse(
+            { fileName, data },
+            { extensions: ['altium.view-model'], decodeAssets: 'full' }
+        )
+        return AltiumExtensionResolver.nativeModel(document)
+    }
+
+    /**
      * Parses one Altium PCB entry.
      * @param {{ name: string, bytes: Uint8Array }} entry
      * @param {object | null} [projectSettings]
@@ -220,8 +238,27 @@ export class BoardFileLoader {
             throw new Error('Altium file is not a PCB document: ' + entry.name)
         }
 
+        const keys = AltiumExtensionResolver.componentKeys(board)
+        const parts = board.pcb.components || []
+        // Repeated references must have the same selection IDs in SVG, 3D and exports.
+        const hasKeys = keys.some(
+            (key, index) => key && key !== parts[index].designator
+        )
+        const keyedBoard = hasKeys
+            ? {
+                  ...board,
+                  pcb: {
+                      ...board.pcb,
+                      components: parts.map((part, index) =>
+                          keys[index] && keys[index] !== part.designator
+                              ? { ...part, componentKey: keys[index] }
+                              : part
+                      )
+                  }
+              }
+            : board
         return {
-            board,
+            board: keyedBoard,
             sourceFileName: entry.name,
             sourceText: '',
             sourceBytes: new Uint8Array(entry.bytes),

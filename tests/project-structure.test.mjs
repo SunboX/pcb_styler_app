@@ -203,7 +203,12 @@ test('app imports PCB parsing and rendering from toolkit packages', async () => 
     assert.match(kicadRenderer, /from 'kicad-toolkit\/extensions'/)
     assert.match(kicadRenderer, /\bKicadPlainSvgRenderer\b/)
     assert.match(kicadRenderer, /\bGeometry\b/)
-    for (const component of [boardLoader, altiumRenderer, kicadRenderer]) {
+    assert.match(boardLoader, /from 'altium-toolkit\/parser'/)
+    assert.doesNotMatch(
+        boardLoader,
+        /from '(?:kicad-toolkit\/parser|(?:altium|kicad)-toolkit\/renderers)'/
+    )
+    for (const component of [altiumRenderer, kicadRenderer]) {
         assert.doesNotMatch(
             component,
             /from '(?:kicad|altium)-toolkit\/(?:parser|renderers)'/

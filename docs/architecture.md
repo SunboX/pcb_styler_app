@@ -53,7 +53,10 @@ the same local browser pipeline.
 
 The KiCad toolkit renderer keeps KiCad millimeter coordinates in SVG viewBox space. KiCad's positive Y direction matches SVG's positive Y direction, so the front view can preserve board orientation without flipping. The back view mirrors the complete scene horizontally around the board center to match KiCad backside exports. Front footprint-local pads, text, and drawings use the footprint `at` position and rotation directly. Back footprint-local coordinates use KiCad's mirrored bottom-side transform, so local geometry rotates opposite the footprint angle before the side-level render transform is applied. Text parsing also preserves KiCad left/right/top/bottom justification so labels are anchored at their source `at` point. Copper tracks, vias, and filled zone polygons are parsed as board-level primitives and layered below pads and text. The KiCad toolkit SVG carries layer, material, and pad metadata. The KiCad wrapper supplies SVG class rules, footprint hit-area geometry, and the fixed editor presets to the shared decorator, which applies custom layer styling, selected and hovered component highlights, and badge overlays inside the toolkit-rendered scene.
 
-Altium rendering uses `altium-toolkit`'s recovered `.PcbDoc` model and
+The Altium parser requests the full `altium.view-model` for both views.
+It supplies embedded fonts, explicit inverted text areas and original model
+transforms. Components sharing a reference have separate toolkit keys for
+2D and 3D selection. Altium drawing uses that native model and the
 deterministic top-facing PCB SVG renderer as the base markup. The app-local
 Altium renderer scopes that output under `.altium-output`, applies the shared
 render palette to recovered board, copper, pad, via, pad drill, via drill, and
@@ -109,8 +112,11 @@ of a named scheme stays in 2D. In 3D the corresponding substrate uses a
 darker tint of its mask. An explicit core color from a PcbDoc takes precedence.
 
 `StudioTabs` keeps the 2D canvas mounted and loads `BoardStudio` dynamically.
-`BoardScene` passes the existing parsed board to the format-specific scene
-preparator. `ModelAssets` resolves file references from the selection or
+`BoardScene` reuses the parsed board. For KiCad it passes the toolkit's
+CircuitJSON projection to the same 3D adapter as ECAD Forge. This keeps
+paste apertures distinct from copper pads. The Altium preparator uses the
+full native document, including embedded models and inverted text metrics.
+`ModelAssets` resolves file references from the selection or
 archive and hands off localized model bytes. RP2040 uses ECAD Forge's ten WRL
 packages from `demo/models.zip`. The unpopulated R1 remains empty.
 `pcb-scene3d-viewer` handles geometry, embedded STEP and companion models,
@@ -120,13 +126,13 @@ is disabled. A generation counter rejects late results after file changes.
 
 The viewer's module factory supplies a per-view Three.js scene and controls.
 `StudioAppearance` updates generated materials and both directional lights
-without rebuilding the scene. `StudioSolder` gates the materials of generated
-joints before drawing, including late arrivals during model loading. The
-viewer still decides which individual joints have a visible component.
+without rebuilding the scene. The runtime fits the board and visible
+components until the user moves the camera. The viewer owns static body,
+solder and model visibility, including parts arriving after a toggle.
 The mask rims and laminate walls define the board perimeter. The viewer
 shades them using the live mask and nearby covered pour colors on each face.
-`StudioAppearance.palette` always starts tracks and pours with different
-materials. The viewer then lifts covered tracks slightly above the pours, so
+`StudioAppearance.palette` requests independently editable materials for
+tracks and pours, even when both colors start out identical. The viewer then lifts covered tracks slightly above the pours, so
 both can take any color later without mixing in the depth buffer.
 The viewer draws silkscreen only on the face towards the camera, so raised ink on
 the opposite side stays behind the edge during rotation and PNG export.
@@ -145,15 +151,14 @@ While 3D is active, the 2D worker defers redraws until the user returns.
 
 `AssemblyJob` starts a single-use module worker for each STEP or GLB download.
 The worker uses the same prepared scene, local model data, visibility and
-effective colors as the viewer. `AssemblyPlacements` carries a model-local
-half-turn from the loaded Altium scene into the export for embedded models
-with an off-center origin. It checks the owner, anchor and actual rotation
-without changing the original PCB. `StudioAssembly` uses the assembly builder and
+effective colors as the viewer. The library resolves placement and seating
+directly from model geometry for both preview and export. Static solids
+follow the assembly visibility setting. `StudioAssembly` uses the assembly builder and
 writers from `pcb-scene3d-viewer`. It transfers the result buffer and model
 warnings to the UI. Cancelling or opening another board terminates the worker.
 
 For GLB only, `StudioAssembly` requests `separateCopperSurfaces` from
-`PcbAssemblyGeometryBuilder` in `pcb-scene3d-viewer` 2.2.20. On both faces
+`PcbAssemblyGeometryBuilder` in `pcb-scene3d-viewer`. On both faces
 the builder raises tracks, arcs and copper lettering by 0.25 mil above
 pours and pads by 0.5 mil. It moves plating towards the original drill
 axis, even if a cut splits the wall. Undrilled vias keep their diameter.

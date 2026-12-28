@@ -13,32 +13,46 @@ export class StudioFootprints {
     #byKey = new Map()
     #byId = new Map()
 
-    /** Join by source reference, not array order. The viewer omits mounting holes and unfitted parts. */
+    /** Prefer the original footprint index. A measured package center can be far from its anchor. */
     constructor(description, board) {
         const { centerX, centerY } = description.board
         const byReference = new Map()
+        const byIndex = new Map()
         const altium = board.pcb?.components
         const footprints = altium || board.footprints || []
         footprints.forEach((source, index) => {
             const id = altium ? componentFootprintId(source, index) : source.id
             if (!id) return
             const key = String(
-                (altium ? source.designator : source.reference) || ''
+                (altium
+                    ? source.componentKey || source.designator
+                    : source.reference) || ''
             ).trim()
             const entries = byReference.get(key) || []
-            entries.push({
+            const entry = {
                 id,
                 x: altium ? source.x - centerX : source.x / 0.0254 - centerX,
-                y: altium ? source.y - centerY : centerY - source.y / 0.0254
-            })
+                y: altium
+                    ? source.y - centerY
+                    : (description.yAxis === 'down' ? 1 : -1) *
+                      (source.y / 0.0254 - centerY)
+            }
+            byIndex.set(
+                altium ? (source.componentIndex ?? index) : index,
+                entry
+            )
+            entries.push(entry)
             byReference.set(key, entries)
         })
         for (const component of description.components) {
             const ref = String(component.designator || '').trim()
-            const source = StudioFootprints.#closest(
-                byReference.get(ref),
-                component.positionMil
-            )
+            const source =
+                byIndex.get(component.componentIndex) ||
+                StudioFootprints.#closest(
+                    byReference.get(component.componentKey) ||
+                        byReference.get(ref),
+                    component.positionMil
+                )
             if (!source) continue
             const key = String(
                 component.componentKey || ref || 'component'
@@ -84,46 +98,19 @@ export class StudioFootprints {
         return StudioFootprints.#closest(entries, root.position)?.id || ''
     }
 
-    /** KiCad pad indices include omitted footprints. Match by reference, Altium by component index. */
+    /** Share pad ownership with the viewer and assembly overlays. */
     static padIndex(description) {
-        const owners = new Map()
-        for (const component of description.components) {
-            const key = component.componentIndex ?? component.designator
-            owners.set(key, owners.has(key) ? null : component)
-        }
-        const index = new Map()
-        for (const pad of description.detail?.pads || []) {
-            const owner = owners.get(
-                pad.footprintReference ?? pad.componentIndex
-            )
-            if (!owner) continue
-            const pads = index.get(owner) || []
-            pads.push(pad)
-            index.set(owner, pads)
-        }
-        return index
+        return PcbScene3dSelectionMarkerFactory.indexPads(description)
     }
 
-    /** Build the same board-level outline from the actual pads or package for display and export. */
+    /** Hidden components have an outline at the board surface. */
     static marker(description, component, pads = []) {
-        const key = component.componentKey || component.designator
         return PcbScene3dSelectionMarkerFactory.build(
             THREE,
-            {
-                ...description,
-                detail: { pads },
-                components: [
-                    {
-                        ...component,
-                        componentIndex: pads[0]?.componentIndex,
-                        // Raw KiCad boardPositionMil can still count Y down. Use the scene axes.
-                        boardPositionMil: null,
-                        positionMil: { ...component.positionMil, z: 0 }
-                    }
-                ]
-            },
-            key,
-            PcbScene3dDetailCoordinateNormalizer.create(description)
+            description,
+            component,
+            PcbScene3dDetailCoordinateNormalizer.create(description),
+            { boardSurface: true, pads }
         )
     }
 

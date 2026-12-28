@@ -31,30 +31,50 @@ async function demoScene(name) {
 test('RP2040 uses fabrication outlines for packages and the actual header centres', async () => {
     const scene = await demoScene('RP2040_minimal.kicad_pcb')
     assert.equal(scene.externalPlacements.length, 0)
-    assert.equal(scene.components.length, 30)
+    assert.equal(scene.coordinateSystem, 'circuitjson-mm')
+    assert.equal(scene.yAxis, 'down')
+    assert.equal(scene.components.length, 34)
+    assert.equal(
+        scene.components.filter((part) => Number.isInteger(part.componentIndex))
+            .length,
+        30
+    )
+    assert.equal(
+        scene.detail.pads.length,
+        219,
+        'the four paste-only apertures are not copper pads'
+    )
     assert.ok(Math.abs(scene.board.thicknessMil * 0.0254 - 1.6) < 1e-6)
     for (const [ref, x] of [
         ['J1', -900],
         ['J4', 900]
     ]) {
         const part = scene.components.find((item) => item.designator === ref)
-        assert.equal(part.body.footprintModel.pinCount, 36)
-        assert.equal(part.body.footprintModel.pinPitchMil, 100)
-        assert.equal(Math.round(part.positionMil.x), x)
-        assert.equal(Math.round(part.body.sizeMil.depth), 1800)
+        const measured = part.measuredBody
+        assert.equal(measured.body.footprintModel.pinCount, 36)
+        assert.equal(measured.body.footprintModel.pinPitchMil, 100)
+        assert.equal(Math.round(measured.positionMil.x), x)
+        assert.equal(Math.round(measured.body.sizeMil.depth), 1800)
         const pins = scene.detail.pads.filter(
-            (pad) => pad.footprintReference === ref
+            (pad) => pad.componentIndex === part.componentIndex
         )
+        assert.equal(pins.length, 36)
         const y = pins.reduce((sum, pad) => sum + pad.y, 0) / pins.length
-        assert.ok(Math.abs(part.boardPositionMil.y - y) < 1e-6)
+        assert.ok(Math.abs(measured.boardPositionMil.y - y) < 1e-6)
         assert.ok(
-            Math.abs(part.positionMil.y - (y - scene.board.centerY)) < 1e-6
+            Math.abs(measured.positionMil.y - (y - scene.board.centerY)) < 1e-6
         )
     }
     const resistor = scene.components.find((part) => part.designator === 'R3')
     assert.equal(resistor.rotationDeg, -90)
-    assert.equal(resistor.body.footprintModel.style, 'passive-chip')
-    assert.ok(resistor.body.sizeMil.width > resistor.body.sizeMil.depth)
+    assert.equal(
+        resistor.measuredBody.body.footprintModel.style,
+        'passive-chip'
+    )
+    assert.ok(
+        resistor.measuredBody.body.sizeMil.width >
+            resistor.measuredBody.body.sizeMil.depth
+    )
 })
 
 test('An unfitted RP2040 resistor stays absent even without its original models', async () => {
@@ -71,6 +91,27 @@ test('NodeMCU retains local STEP payloads for all embedded placements', async ()
         assert.equal(externalModel.origin, 'embedded')
         assert.equal(externalModel.format, 'step')
         assert.match(externalModel.payloadText, /ISO-10303-21/u)
+    }
+})
+
+test('Inverted lines on the underside have room for the full letters below a separator', async () => {
+    const scene = await demoScene('NODEMCU_ESP12.PcbDoc')
+    const rows = scene.detail.silkscreen.bottom.texts
+        .filter((row) => row.isInverted)
+        .sort((a, b) => a.x - b.x)
+    const separators = rows.filter((row) => /^-+$/.test(row.text))
+    assert.ok(separators.length > 1)
+    for (const text of rows) {
+        const area = text.invertedArea
+        assert.equal(area.lines[0].text, text.text)
+        assert.ok(area.width >= area.lines[0].width)
+        const above = separators.findLast((rule) => rule.x < text.x)
+        if (!above || separators.includes(text)) continue
+        // At 90 degrees the baseline spacing is along the board's X axis.
+        const lowerEdge =
+            above.x + above.invertedArea.y + above.invertedArea.height
+        const glyphTop = text.x + area.y + text.marginBorderWidth
+        assert.ok(lowerEdge < glyphTop, text.text)
     }
 })
 

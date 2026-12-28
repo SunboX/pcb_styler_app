@@ -3,6 +3,7 @@
 
 import {
     PcbAssemblyColor,
+    PcbAssemblyGeometryBuilder,
     PcbAssemblyMeshUtils,
     PcbScene3dRuntime
 } from 'pcb-scene3d-viewer/scene3d'
@@ -38,19 +39,11 @@ export class AssemblyHighlights {
             annotations.selection.map((i) => parts[i]).filter(Boolean)
         )
         const missing = new Set(selected)
-        const names = new Map()
-        for (const part of parts) {
-            const name =
-                'component-' +
-                PcbAssemblyMeshUtils.safeName(part.designator || 'component')
-            const entries = names.get(name) || []
-            entries.push(part)
-            names.set(name, entries)
-        }
+        const componentOf =
+            PcbAssemblyGeometryBuilder.componentResolver(description)
         const { y } = PcbScene3dRuntime.resolveViewScale('top', description)
         const result = meshes.map((mesh) => {
-            if (!mesh.name?.startsWith('component-')) return mesh
-            const owner = AssemblyHighlights.#owner(mesh, names, y)
+            const owner = componentOf(mesh)
             if (!selected.has(owner)) return mesh
             missing.delete(owner)
             // glTF and STEP both multiply vertex colors by the base color.
@@ -69,39 +62,6 @@ export class AssemblyHighlights {
             if (ring) result.push(ring)
         }
         return result
-    }
-
-    /** The assembly builder appends "-body", "-solid-1", "-1", etc. Match whole name tokens. */
-    static #owner(mesh, names, ySign) {
-        const tokens = mesh.name.split('-')
-        while (tokens.length > 1) {
-            const entries = names.get(tokens.join('-'))
-            if (entries) {
-                if (entries.length === 1) return entries[0]
-                return AssemblyHighlights.#nearest(mesh, entries, ySign)
-            }
-            tokens.pop()
-        }
-    }
-
-    /** Identical or sanitized references share a name. Resolve each piece by its placed center. */
-    static #nearest(mesh, entries, ySign) {
-        const center = [0, 0, 0]
-        for (const point of mesh.vertices) {
-            for (let i = 0; i < 3; i++) center[i] += point[i]
-        }
-        const [x, y, z] = center.map((v) => v / mesh.vertices.length)
-        let nearest
-        let distance = Infinity
-        for (const part of entries) {
-            const p = part.positionMil
-            const delta = Math.hypot(x - p.x, y - ySign * p.y, z - (p.z || 0))
-            if (delta < distance) {
-                distance = delta
-                nearest = part
-            } else if (delta === distance) nearest = undefined
-        }
-        return nearest
     }
 
     /** A thin closed outline keeps an unfitted or hidden footprint visible on its own board face. */

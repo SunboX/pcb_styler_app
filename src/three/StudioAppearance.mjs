@@ -1,18 +1,22 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { PcbScene3dBoardMaterialPalette } from 'pcb-scene3d-viewer/scene3d'
+
 /** Adapts the generated board materials and the two opposed studio lights. */
 export class StudioAppearance {
-    /** Use distinct starting materials even if a design has identical trace and zone colors. */
+    /** Request editable materials on both sides without changing the saved colors. */
     static palette(style) {
-        const color = (key) => Number.parseInt(style[key].slice(1), 16)
-        const track = color('tracks')
-        const fill = color('fills')
+        const color = (value) =>
+            value ? Number.parseInt(value.slice(1), 16) : undefined
         return {
-            surfaceColor: color('surface'),
-            edgeColor: color('edge'),
-            coveredTrackColor: track,
-            coveredFillColor: fill === track ? fill ^ 1 : fill
+            surfaceColor: color(style.surface),
+            edgeColor: color(style.edge),
+            separateCoveredCopper: true,
+            coveredTrackColor: color(style.tracks),
+            coveredFillColor: color(style.fills),
+            bottomCoveredTrackColor: color(style.back?.tracks),
+            bottomCoveredFillColor: color(style.back?.fills)
         }
     }
 
@@ -29,48 +33,12 @@ export class StudioAppearance {
         )
     }
 
-    /** Skip placed models even if a component mesh shares a generated board name. */
+    /** Apply the same palette as on initial load without rebuilding the scene. */
     static paint(node, style) {
-        if (node.userData?.scene3dSelection) return
-        if (node.material) StudioAppearance.#paintMesh(node, style)
-        for (const child of node.children) StudioAppearance.paint(child, style)
-    }
-
-    /** Recolor generated substrate, mask and covered copper without changing exposed metal. */
-    static #paintMesh(mesh, style) {
-        const material = mesh.material
-        if (
-            mesh.userData?.scene3dBoardFaceMaterial &&
-            Array.isArray(material)
-        ) {
-            // Separate assembly mask caps leave the bare core in slot zero.
-            const bare = Number.isInteger(
-                mesh.userData.scene3dAssemblyMaskColor
-            )
-            material[0].color.set(bare ? style.edge : style.surface)
-            material[1].color.set(style.edge)
-            // Slot two holds plated walls. Slot three is the shaded floor of mask openings.
-            material[3]?.color.set(style.edge).multiplyScalar(0.3)
-        } else if (
-            mesh.name.startsWith('board-solder-mask-') ||
-            mesh.name === 'solder-mask-taper' ||
-            mesh.name === 'drill-void-interior' ||
-            mesh.name === 'mask-covered-via'
-        ) {
-            // Drill interiors use the board surface tint and retain their vertex shading.
-            material.color.set(style.surface)
-        } else if (mesh.name.startsWith('mask-covered-copper-')) {
-            // The viewer mirrors the underside relief group around its X axis.
-            const copper =
-                style.back && mesh.parent?.rotation.x === Math.PI
-                    ? style.back
-                    : style
-            material.color.set(
-                mesh.name === 'mask-covered-copper-fills'
-                    ? copper.fills
-                    : copper.tracks
-            )
-        }
+        PcbScene3dBoardMaterialPalette.paint(
+            node,
+            StudioAppearance.palette(style)
+        )
     }
 
     /** Keep each light on its original side so the runtime can swap the shadow map while orbiting. */

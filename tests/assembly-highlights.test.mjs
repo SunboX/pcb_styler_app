@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
     PcbAssemblyColor,
+    PcbAssemblyGeometryBuilder,
     PcbAssemblyGltfValidator,
     PcbAssemblyGltfWriter,
     PcbAssemblyMeshUtils,
@@ -146,4 +147,48 @@ test('Shared references on KiCad resolve to the selected placement only', () => 
     )
     assert.deepEqual(result[0].color, rgb)
     assert.equal(result[1], second)
+})
+
+test('coincident parts with identical labels keep separate assembly highlights', async () => {
+    const { description } = fixture()
+    const first = description.components[0]
+    description.components = [first, { ...first, componentKey: 'U1#2' }]
+    const { meshes } = await PcbAssemblyGeometryBuilder.build(description)
+    const pieces = meshes.filter((piece) => piece.name === 'component-U1-body')
+    assert.equal(pieces.length, 2)
+    const marked = AssemblyHighlights.apply(
+        description,
+        { selection: [1], highlightColor },
+        pieces
+    )
+    assert.equal(marked.length, 2)
+    assert.equal(marked[0], pieces[0])
+    assert.deepEqual(marked[1].color, rgb)
+})
+
+test('An offset package and a coincident footprint use their original indices for selection', () => {
+    const { description } = fixture()
+    const first = description.components[0]
+    description.components = [
+        { ...first, componentIndex: 2 },
+        { ...first, componentIndex: 0, componentKey: 'U1#2' }
+    ]
+    const snapshot = {
+        board: {
+            footprints: [
+                { reference: 'U1', id: 'back', x: 2.54, y: 2.032 },
+                { reference: '', id: 'mount', x: 0, y: 0 },
+                { reference: 'U1', id: 'front', x: 2.54, y: 2.032 }
+            ]
+        }
+    }
+    for (const [index, id] of ['front', 'back'].entries()) {
+        assert.deepEqual(
+            AssemblyHighlights.selection(description, {
+                ...snapshot,
+                highlightedFootprints: [id]
+            }),
+            [index]
+        )
+    }
 })

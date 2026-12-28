@@ -77,6 +77,9 @@ exports. The application works without an account or analytics consent.
    Resolve companion models from local files, directories and archives.
    Keep the RP2040 demo aligned with ECAD Forge, including its ten local
    package models and its unpopulated resistor.
+   Keep the full inverted letters on each face, including below separator
+   lines. Preserve the same placement and height in preview and assembly
+   exports. Select and export each part independently when references repeat.
 5. Offer **Show solder** below **Show components**. Default to on for new
    boards and older projects. Switch only generated joints in the 3D view
    and PNG. Keep the setting in the ZIP and while components are hidden.

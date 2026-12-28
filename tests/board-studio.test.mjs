@@ -35,19 +35,59 @@ test('A 3D color update leaves component finishes alone and colors covered coppe
         ...StudioSettings.fromTheme(KicadTheme, 'front'),
         back: StudioSettings.fromTheme(KicadTheme, 'back')
     }
-    for (const mirror of [false, true]) {
-        const face = new THREE.Group()
-        if (mirror) face.rotation.x = Math.PI
-        scene.add(face)
-        for (const key of ['tracks', 'arcs', 'text', 'fills']) {
-            const mesh = new THREE.Mesh(
-                new THREE.BoxGeometry(),
-                new THREE.MeshStandardMaterial()
-            )
-            mesh.name = 'mask-covered-copper-' + key
-            face.add(mesh)
-        }
-    }
+    const palette = StudioAppearance.palette({
+        ...style,
+        tracks: '#123456',
+        fills: '#123456',
+        back: undefined
+    })
+    assert.equal(palette.coveredTrackColor, 0x123456)
+    assert.equal(palette.coveredFillColor, 0x123456)
+    const layers = [1, 32]
+    const group = PcbScene3dCopperFactory.buildMaskCoveredGroup(
+        THREE,
+        {
+            tracks: layers.map((layerId) => ({
+                layerId,
+                x1: -40,
+                y1: 0,
+                x2: 40,
+                y2: 0,
+                width: 8
+            })),
+            arcs: layers.map((layerId) => ({
+                layerId,
+                x: 0,
+                y: 0,
+                radius: 15,
+                startAngle: 0,
+                endAngle: 180,
+                width: 8
+            })),
+            fills: layers.map((layerId) => ({
+                layerId,
+                x1: -20,
+                y1: -20,
+                x2: 20,
+                y2: 20
+            })),
+            copperTexts: ['top', 'bottom'].map((side) => ({
+                side,
+                value: 'I',
+                x: 5,
+                y: 5,
+                sizeX: 10,
+                sizeY: 10,
+                thickness: 2
+            }))
+        },
+        30,
+        -30,
+        (x, y) => ({ x, y }),
+        palette
+    )
+    scene.add(group)
+    assert.equal(group.children.length, 2)
     StudioAppearance.paint(scene, style)
     assert.equal(base.material[0].color.getHexString(), '001023')
     assert.equal(
@@ -55,17 +95,16 @@ test('A 3D color update leaves component finishes alone and colors covered coppe
         KicadTheme.edge.slice(1)
     )
     assert.equal(device.material.color.getHexString(), '222222')
-    for (const [index, group] of scene.children.slice(2).entries()) {
+    for (const [index, face] of group.children.entries()) {
         const expected = index ? style.back : style
-        assert.deepEqual(
-            group.children.map(
-                (mesh) => '#' + mesh.material.color.getHexString()
-            ),
-            [expected.tracks, expected.tracks, expected.tracks, expected.fills]
-        )
+        for (const key of ['tracks', 'arcs', 'text', 'fills']) {
+            const mesh = face.getObjectByName('mask-covered-copper-' + key)
+            assert.equal(
+                '#' + mesh.material.color.getHexString(),
+                key === 'fills' ? expected.fills : expected.tracks
+            )
+        }
     }
-    const palette = StudioAppearance.palette({ ...style, fills: style.tracks })
-    assert.notEqual(palette.coveredTrackColor, palette.coveredFillColor)
 })
 
 test('Tracks lie on top of crossed pours in every scheme, also with equal starting colors', () => {

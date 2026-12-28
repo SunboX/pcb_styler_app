@@ -4,6 +4,7 @@
 import { BoardFileLoader } from './core/BoardFileLoader.mjs'
 import { BadgePlacement } from './core/BadgePlacement.mjs'
 import { ProjectArchive } from './core/ProjectArchive.mjs'
+import { componentFootprintId } from './ui/AltiumComponentOwnership.mjs'
 import { BoardSvgRenderer } from './ui/BoardSvgRenderer.mjs'
 
 const annotationKeys = new Set([
@@ -748,7 +749,7 @@ function summarizeFootprints(board) {
     if (!board) return []
     if (isAltiumPcbModel(board)) {
         return (board.pcb?.components || []).map((component, index) => ({
-            id: altiumComponentId(component, index),
+            id: componentFootprintId(component, index),
             reference: componentReference(component),
             side:
                 String(component.layer || '').toLowerCase() === 'bottom'
@@ -819,7 +820,7 @@ function summarizeHoveredKicadComponent(board, id) {
 function summarizeHoveredAltiumComponent(board, id) {
     const components = board.pcb?.components || []
     const component = components.find(
-        (item, index) => altiumComponentId(item, index) === id
+        (item, index) => componentFootprintId(item, index) === id
     )
     if (!component) return { id, sourceFormat: 'Altium' }
 
@@ -877,16 +878,6 @@ function normalizeSide(value) {
     if (side === 'back' || side === 'bottom') return 'back'
     if (side === 'front' || side === 'top') return 'front'
     return ''
-}
-
-/**
- * Returns the app-level Altium footprint id.
- * @param {object} component
- * @param {number} index
- * @returns {string}
- */
-function altiumComponentId(component, index) {
-    return 'altium:' + (componentReference(component) || String(index))
 }
 
 /**
