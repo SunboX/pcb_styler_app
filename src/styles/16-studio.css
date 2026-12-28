@@ -103,6 +103,9 @@
     display: block;
     cursor: grab;
 }
+.studio-mount canvas.is-over-component {
+    cursor: pointer;
+}
 .studio-mount canvas:active {
     cursor: grabbing;
 }
@@ -134,6 +137,13 @@
     font-size: 0.83rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+}
+.studio-panel .badge-list:has(.badge-empty) + .badge-style-grid {
+    display: none;
+}
+.studio-panel .annotate input {
+    min-width: 0;
+    max-width: 100%;
 }
 .studio-panel {
     font-size: 0.875rem;
@@ -354,12 +364,15 @@
     }
     .view-3d .mobile-studio {
         display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         margin: 0.85rem 1rem 0;
     }
     .view-3d:not([data-panel='lights'])
         .studio-panel.action-panel
-        > :not(.studio-export),
-    .view-3d[data-panel='lights'] .studio-panel.side-panel {
+        > :not(.studio-export, .annotate),
+    .view-3d:not([data-panel='annotations']) .studio-panel .annotate,
+    .view-3d:is([data-panel='lights'], [data-panel='annotations'])
+        .studio-panel.side-panel {
         display: none;
     }
     .view-3d .studio-panel {

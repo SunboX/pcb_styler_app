@@ -154,6 +154,7 @@ export class StudioAppearance {
         context.fillStyle = background
         context.fillRect(0, 0, image.width, image.height)
         const scale = image.width / (canvas.clientWidth || image.width)
+        context.save()
         if (shadow) {
             context.shadowColor = shadow.color
             context.shadowOffsetX = shadow.dx * scale
@@ -161,6 +162,7 @@ export class StudioAppearance {
             context.shadowBlur = 2 * shadow.blur * scale
         }
         context.drawImage(canvas, 0, 0)
+        context.restore()
         return image
     }
 }

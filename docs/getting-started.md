@@ -58,7 +58,7 @@ colors.
 
 1. Open a board, then select **3D**. Drag to orbit in **Isometric** or pan in
    **Top** and **Bottom**. Scroll, pinch or use the zoom buttons. Fit restores
-   the chosen camera preset. Switch to **2D** to edit badges and highlights.
+   the chosen camera preset.
 2. Both tabs offer **Manual**, **KiCad** and **Altium**. With **Link with 2D**
    on, switching profiles in either tab changes both views. Switch it off for
    independent profiles. The fixed profiles use the corresponding copper
@@ -81,7 +81,7 @@ colors.
 4. Adjust brightness, light direction, elevation and warmth. Toggle shadows
    or adjust strength and softness. **Reset** restores the lighting and shadow
    defaults. A custom background stays the same when switching the interface
-   theme. On a phone, choose **Colors** or **Light & shadows** below the board.
+   theme. On a phone, choose **Colors** or **Lighting** below the board.
 5. In **Colors**, switch off **Show solder** to inspect pins, pads and
    component terminals without the generated joints. Solder starts on.
    Hiding components temporarily disables the switch and preserves your
@@ -91,6 +91,12 @@ colors.
    embedded models. Missing models can appear as simplified packages. The
    viewer does not request referenced files from the internet. Hide components
    to inspect the copper or return to **2D** if WebGL is unavailable.
+7. Click or tap a part to highlight it. Select more parts to mark a group.
+   Tap again to remove a highlight or clear the whole selection. With parts
+   hidden, select a footprint on the board to see its outline.
+8. Face the side you want to label and choose **Add badge**. Drag the badge
+   into place and adjust its text, angle and size. On a phone, open **Annotate**
+   below the 3D view. Both editors share badge positions and highlight colors.
 
 ## Save and share
 
@@ -103,7 +109,14 @@ colors.
 | GLB         | Binary glTF assembly in meters, with materials and a preset camera |
 | Project ZIP | Original board, referenced local models and `settings.json`        |
 
-In 3D, switch off **Show components** to export a bare board. **Cancel** stops
+**Highlights and badges in STEP and GLB** is on by default. Both formats carry
+the highlight color on selected parts and raised labels on both sides. A hidden
+part gets a thin outline instead. These extra solids can change the overall
+dimensions. Turn off this option for clearance checks or a clean assembly.
+The switch leaves the editor and PNG unchanged. A 3D PNG shows the visible
+side with its badges and persistent highlights.
+
+Switch off **Show components** as well to export a bare board. **Cancel** stops
 the conversion. The STEP writer can use triangulated AP242 surfaces on complex
 boards and uses one color for the substrate. GLB keeps a separate edge color.
 For the exact lighting, shadows and background, use PNG. The RP2040 models are

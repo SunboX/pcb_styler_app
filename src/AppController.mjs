@@ -2,8 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { BoardFileLoader } from './core/BoardFileLoader.mjs'
+import { BadgePlacement } from './core/BadgePlacement.mjs'
 import { ProjectArchive } from './core/ProjectArchive.mjs'
 import { BoardSvgRenderer } from './ui/BoardSvgRenderer.mjs'
+
+const annotationKeys = new Set([
+    'hoveredFootprintId',
+    'highlightedFootprints',
+    'highlightColor',
+    'badges',
+    'badgeStyle'
+])
 
 /**
  * Coordinates app state, PCB loading, rendering, and exports.
@@ -24,6 +33,8 @@ export class AppController {
     /** @type {number} */
     #renderSequence
     #openSequence = 0
+    #studioPlane = null
+    #svgDirty = false
 
     /** @type {string} */
     #lastSvg
@@ -53,7 +64,7 @@ export class AppController {
         this.#state.subscribe((snapshot, keys = []) => {
             // Light and material edits do not invalidate the 2D worker or its live hit areas.
             if (keys.length === 1 && keys[0] === 'studio') return
-            this.#renderViewSnapshot(snapshot)
+            this.#renderViewSnapshot(snapshot, keys)
             this.#view.setStatus(snapshot.status)
         })
 
@@ -74,16 +85,14 @@ export class AppController {
             this.#handleBadgeStyleChange(patch)
         )
         this.#view.bindClearHighlights(() => this.#handleClearHighlights())
-        this.#view.bindAddBadge(() => this.#handleAddBadge())
+        this.#view.bindAddBadge(() => this.addBadge())
         this.#view.bindBadgeTextChange((id, text) =>
             this.#handleBadgeTextChange(id, text)
         )
         this.#view.bindBadgeRotationChange((id, rotation) =>
             this.#handleBadgeRotationChange(id, rotation)
         )
-        this.#view.bindBadgeMove((id, point) =>
-            this.#handleBadgeMove(id, point)
-        )
+        this.#view.bindBadgeMove((id, point) => this.moveBadge(id, point))
         this.#view.bindRemoveBadge((id) => this.#handleRemoveBadge(id))
         this.#view.bindExportSvg(() => this.#handleExportSvg())
         this.#view.bindExportPng(() => this.#handleExportPng())
@@ -178,6 +187,18 @@ export class AppController {
     }
 
     /**
+     * Resolve the camera face only when placing a badge. The flat view keeps
+     * its own face and catches up once when it becomes visible again.
+     * @param {(() => 'front' | 'back') | null} resolve
+     */
+    setStudioPlane(resolve) {
+        this.#studioPlane = resolve
+        const snapshot = this.#state.getSnapshot()
+        if (snapshot.hoveredFootprintId) this.#handleComponentHover('')
+        else if (!resolve && this.#svgDirty) this.#renderViewSnapshot(snapshot)
+    }
+
+    /**
      * Adds a badge and returns the created badge plus state.
      * @param {{ text?: unknown, x?: unknown, y?: unknown, rotation?: unknown, side?: unknown }} [input]
      * @returns {{ badge: object, state: object }}
@@ -188,22 +209,15 @@ export class AppController {
             throw new Error('Open a board before adding badges.')
         }
 
-        const point = nextBadgePoint(
-            snapshot.board,
+        const side =
+            normalizeSide(input.side) || this.#studioPlane?.() || snapshot.side
+        const badge = BadgePlacement.create(
+            input,
             snapshot.badges,
-            snapshot.side
+            side,
+            snapshot.board.bounds || altiumBoardBounds(snapshot.board),
+            isAltiumPcbModel(snapshot.board)
         )
-        const badge = {
-            id: nextBadgeId(snapshot.badges),
-            text:
-                'text' in input
-                    ? String(input.text ?? '')
-                    : nextBadgeText(snapshot.badges),
-            x: finiteOrDefault(input.x, point.x),
-            y: finiteOrDefault(input.y, point.y),
-            rotation: finiteOrDefault(input.rotation, 0),
-            side: input.side === 'back' ? 'back' : snapshot.side
-        }
 
         this.#state.setValue('badges', [...snapshot.badges, badge])
         const created = this.#state
@@ -402,14 +416,6 @@ export class AppController {
     }
 
     /**
-     * Adds a new badge at the board center on the active side.
-     * @returns {void}
-     */
-    #handleAddBadge() {
-        this.addBadge()
-    }
-
-    /**
      * Updates badge text.
      * @param {string} id
      * @param {string} text
@@ -438,7 +444,7 @@ export class AppController {
      * @param {{ x: number, y: number }} point
      * @returns {void}
      */
-    #handleBadgeMove(id, point) {
+    moveBadge(id, point) {
         const x = Number(point.x)
         const y = Number(point.y)
         if (!Number.isFinite(x) || !Number.isFinite(y)) return
@@ -546,10 +552,31 @@ export class AppController {
     /**
      * Renders a state snapshot without blocking the UI when the renderer supports it.
      * @param {{ board: object | null, side: string, renderPreset?: string, layerStyles: Record<string, object>, highlightedFootprints: readonly string[], hoveredFootprintId: string, highlightColor: string, badges: readonly object[], badgeStyle: object }} snapshot
+     * @param {string[]} keys Fields updated by the state.
      * @returns {void}
      */
-    #renderViewSnapshot(snapshot) {
+    #renderViewSnapshot(snapshot, keys = []) {
+        // Invalidate in-flight SVG work before it can restore stale annotations.
         const sequence = ++this.#renderSequence
+        this.#svgDirty = Boolean(this.#studioPlane && snapshot.board)
+        if (this.#svgDirty) {
+            if (keys.length && keys.every((key) => annotationKeys.has(key))) {
+                this.#view.renderAnnotations(
+                    snapshot,
+                    keys,
+                    keys.includes('hoveredFootprintId')
+                        ? summarizeHoveredComponent(
+                              snapshot.board,
+                              snapshot.hoveredFootprintId
+                          )
+                        : undefined
+                )
+            } else {
+                if (keys.includes('board')) this.#lastSvg = ''
+                this.#view.render(enrichViewSnapshot(snapshot), this.#lastSvg)
+            }
+            return
+        }
         if (!this.#shouldRenderAsync(snapshot)) {
             this.#lastSvg = this.#renderSvg(snapshot)
             this.#view.render(enrichViewSnapshot(snapshot), this.#lastSvg)
@@ -650,45 +677,6 @@ function exportFileName(sourceFileName, extension) {
 }
 
 /**
- * Returns the center point for the board bounds.
- * @param {{ bounds?: { minX: number, minY: number, maxX: number, maxY: number } }} board
- * @returns {{ x: number, y: number }}
- */
-function boardCenter(board) {
-    const bounds = board.bounds ||
-        altiumBoardBounds(board) || {
-            minX: 0,
-            minY: 0,
-            maxX: 0,
-            maxY: 0
-        }
-    const minX = finiteOrZero(bounds.minX)
-    const minY = finiteOrZero(bounds.minY)
-    const maxX = finiteOrZero(bounds.maxX)
-    const maxY = finiteOrZero(bounds.maxY)
-    return {
-        x: (minX + maxX) / 2,
-        y: (minY + maxY) / 2
-    }
-}
-
-/**
- * Returns a non-overlapping initial point for a new badge on one side.
- * @param {object} board
- * @param {readonly object[]} badges
- * @param {'front' | 'back'} side
- * @returns {{ x: number, y: number }}
- */
-function nextBadgePoint(board, badges, side) {
-    const center = boardCenter(board)
-    const offset = badges.filter((badge) => badge.side === side).length * 4
-    return {
-        x: center.x + offset,
-        y: center.y + offset
-    }
-}
-
-/**
  * Converts a numeric input to a finite coordinate.
  * @param {unknown} value
  * @returns {number}
@@ -696,17 +684,6 @@ function nextBadgePoint(board, badges, side) {
 function finiteOrZero(value) {
     const number = Number(value)
     return Number.isFinite(number) ? number : 0
-}
-
-/**
- * Converts a numeric input to a finite value with fallback.
- * @param {unknown} value
- * @param {number} fallback
- * @returns {number}
- */
-function finiteOrDefault(value, fallback) {
-    const number = Number(value)
-    return Number.isFinite(number) ? number : fallback
 }
 
 /**
@@ -919,40 +896,6 @@ function altiumComponentId(component, index) {
  */
 function componentReference(component) {
     return String(component?.designator || '').trim()
-}
-
-/**
- * Returns the next stable badge id.
- * @param {readonly object[]} badges
- * @returns {string}
- */
-function nextBadgeId(badges) {
-    const next =
-        Math.max(
-            0,
-            ...badges.map((badge) => {
-                const match = String(badge.id || '').match(/^badge-(\d+)$/)
-                return match ? Number(match[1]) : 0
-            })
-        ) + 1
-    return `badge-${next}`
-}
-
-/**
- * Returns the next numeric badge label.
- * @param {readonly object[]} badges
- * @returns {string}
- */
-function nextBadgeText(badges) {
-    const next =
-        Math.max(
-            0,
-            ...badges.map((badge) => {
-                const number = Number(String(badge.text || '').trim())
-                return Number.isInteger(number) && number > 0 ? number : 0
-            })
-        ) + 1
-    return String(next)
 }
 
 /**

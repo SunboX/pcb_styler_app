@@ -220,3 +220,46 @@ test('An external URL alone cannot trigger a model download and a bogus format c
         /Unsupported assembly format/
     )
 })
+
+test('STEP and GLB include annotations by default and restore a clean assembly when switched off', async () => {
+    const annotations = {
+        selection: [0],
+        highlightColor: '#0080ff',
+        badges: [
+            { x: 2, y: 1, side: 'front', text: 'A' },
+            { x: 3, y: 2, side: 'back', text: '8' }
+        ]
+    }
+    for (const format of ['step', 'glb']) {
+        const options = { ...fixture(), format }
+        const before = structuredClone(options)
+        const baseline = await StudioAssembly.create(options)
+        const marked = await StudioAssembly.create({ ...options, annotations })
+        const clean = await StudioAssembly.create({
+            ...options,
+            annotations,
+            style: { ...options.style, exportAnnotations: false }
+        })
+        const empty = await StudioAssembly.create({
+            ...options,
+            annotations: { badges: [], selection: [] }
+        })
+        assert.deepEqual(options, before)
+        assert.ok(marked.meshCount > baseline.meshCount)
+        const names =
+            format === 'glb'
+                ? documentOf(marked.bytes)
+                      .nodes.map((node) => node.name)
+                      .join(' ')
+                : new TextDecoder().decode(marked.bytes)
+        assert.match(names, /badge-1-front-text-/u)
+        assert.match(names, /badge-2-back-text-/u)
+        /** Ignore the variable STEP export timestamp in the header. */
+        const content = ({ bytes }) =>
+            format === 'step'
+                ? new TextDecoder().decode(bytes).split('\nDATA;')[1]
+                : bytes
+        assert.deepEqual(content(clean), content(baseline))
+        assert.deepEqual(content(empty), content(baseline))
+    }
+})

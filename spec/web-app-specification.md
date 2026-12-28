@@ -8,9 +8,9 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 ## 1. Scope
 
 PCB Styler turns KiCad and Altium boards into annotated, exportable assembly
-drawings and 3D assemblies in the browser. Version 1.2.0 adds material and
-lighting controls and CAD exports to the ECAD Forge interface. The application works without an account
-or analytics consent.
+drawings and 3D assemblies in the browser. Version 1.3.0 shares highlights
+and badges across both views and includes them in optional annotated CAD
+exports. The application works without an account or analytics consent.
 
 ## 2. Open and inspect
 
@@ -82,6 +82,12 @@ or analytics consent.
    and PNG. Keep the setting in the ZIP and while components are hidden.
    Preserve pads, pins, camera position and STEP and GLB output.
 
+6. Share highlights and badges between 2D and 3D. A click or tap toggles
+   a component. Dragging the camera or pinching must preserve selection.
+   Place badges on the camera-facing side, allow dragging, text, rotation
+   and style edits, and keep each badge anchored when zooming or orbiting.
+   Expose these controls on desktop and mobile.
+
 ## 4. Export and restore
 
 1. Export stand-alone SVG and transparent PNG of the 2D view, including
@@ -91,7 +97,11 @@ or analytics consent.
    highlights, badges, badge style and 3D settings. Accept older archives.
    Export the visible 3D camera view with lighting and background as PNG.
 3. Export STEP and GLB assemblies with physical dimensions, selected colors
-   and visible components. Allow cancellation and report conversion failures.
+   and visible components. Include highlighted parts and badge solids from
+   both sides by default. A single switch excludes both from STEP and GLB
+   without affecting the editor or PNG. Save this choice in the project ZIP.
+   Omit transient hover from all downloads. Allow cancellation and report
+   conversion failures.
 4. Where `navigator.modelContext.registerTool` is available, expose the
    [WebMCP tools](../docs/webmcp.md) for active board state, styling,
    annotations and image export. The app must also start without WebMCP.

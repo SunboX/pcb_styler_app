@@ -12,6 +12,7 @@ const all = (selector) => document.querySelectorAll(selector)
 /** Orchestrates the independent 2D and 3D views of the current open document. */
 export class StudioTabs {
     #state
+    #controller
     #snapshot
     #studio
     #active = false
@@ -20,7 +21,8 @@ export class StudioTabs {
     #backdrop
 
     /** Bind only the lightweight editor. WebGL and scene preparation start on the first visit. */
-    constructor(state) {
+    constructor(state, controller) {
+        this.#controller = controller
         this.#state = state
         StudioControls.install()
         for (const tab of all('.studio-tabs button')) {
@@ -87,7 +89,7 @@ export class StudioTabs {
         for (const button of all('[data-studio-action]'))
             button.onclick = () => this.#action(button.dataset.studioAction)
         $('#themeSwitch').addEventListener('click', () => this.#refresh())
-        state.subscribe((snapshot) => this.#sync(snapshot))
+        state.subscribe((snapshot, keys) => this.#sync(snapshot, keys))
     }
 
     /** Keep mutually exclusive choices visually stable. */
@@ -99,7 +101,12 @@ export class StudioTabs {
     /** Both panels retain their live DOM and independent camera. */
     #select(active) {
         if (this.#active === active) return
+        if (!active) this.#studio?.pause()
         this.#active = active
+        this.#controller.setStudioPlane(
+            active ? () => this.#studio?.visibleSide() ?? 'front' : null
+        )
+        StudioControls.moveAnnotations(active)
         const frame = $('#panel2d')
         $('.workspace').classList.toggle('view-3d', active)
         frame.hidden = active
@@ -110,18 +117,35 @@ export class StudioTabs {
             tab.setAttribute('aria-selected', String(selected))
         }
         if (!active) return
-        if (this.#studio) this.#refresh()
-        else this.#load()
+        if (this.#studio) {
+            this.#studio.annotate(this.#snapshot)
+            this.#refresh()
+        } else this.#load()
     }
 
     /** Clear the old canvas even when a file is replaced during loading. */
-    #sync(snapshot) {
+    #sync(snapshot, keys) {
         const newBoard = snapshot.board !== this.#snapshot?.board
         const changed =
             snapshot.studio !== this.#snapshot?.studio ||
             snapshot.renderPreset !== this.#snapshot?.renderPreset ||
             snapshot.side !== this.#snapshot?.side
         this.#snapshot = snapshot
+        if (
+            !newBoard &&
+            this.#active &&
+            keys.some((key) =>
+                [
+                    'badges',
+                    'badgeStyle',
+                    'highlightedFootprints',
+                    'hoveredFootprintId',
+                    'highlightColor'
+                ].includes(key)
+            )
+        )
+            this.#studio?.annotate(snapshot)
+        if (!newBoard && !changed) return
         const theme = StudioControls.themes[snapshot.renderPreset]
         $('#kicadLegend').hidden = snapshot.renderPreset !== 'kicad'
         $('#altiumLegend').hidden = snapshot.renderPreset !== 'altium'
@@ -303,15 +327,31 @@ export class StudioTabs {
             const studio = new BoardStudio()
             this.#studio = studio
             studio.update(this.#style())
-            await studio.mount($('.studio-mount'), snapshot, (progress) => {
-                if (
-                    generation === this.#generation &&
-                    Number.isFinite(progress)
-                ) {
-                    $('#studioPercent').textContent =
-                        Math.round(progress * 100) + ' %'
+            await studio.mount(
+                $('.studio-mount'),
+                this.#snapshot,
+                (progress) => {
+                    if (
+                        generation === this.#generation &&
+                        Number.isFinite(progress)
+                    ) {
+                        $('#studioPercent').textContent =
+                            Math.round(progress * 100) + ' %'
+                    }
+                },
+                {
+                    toggle: (id) =>
+                        this.#controller.toggleFootprintHighlight(id),
+                    hover: (id) => {
+                        if (
+                            this.#active &&
+                            this.#snapshot.hoveredFootprintId !== id
+                        )
+                            this.#state.setValue('hoveredFootprintId', id)
+                    },
+                    move: (id, point) => this.#controller.moveBadge(id, point)
                 }
-            })
+            )
             if (generation !== this.#generation) return
             this.#ready = true
             this.#feedback('ready')

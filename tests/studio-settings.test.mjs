@@ -27,6 +27,7 @@ test('3D starts with a readable copper palette and maps the 2D zone opacity', ()
         softness: 48,
         components: true,
         solder: true,
+        exportAnnotations: true,
         shadows: true,
         linked: true
     })
@@ -95,6 +96,7 @@ test('3D accepts only hex colors, booleans and bounded finite numbers', () => {
             softness: NaN,
             components: 1,
             solder: 'false',
+            exportAnnotations: 'false',
             shadows: 'false',
             linked: 'true',
             background: '',
@@ -170,7 +172,8 @@ test('3D material, lighting and visibility overrides survive project ZIP round t
             shadow: 81,
             softness: 15,
             components: false,
-            solder: false
+            solder: false,
+            exportAnnotations: false
         }
     })
     const archive = ProjectArchive.create(snapshot)
@@ -178,6 +181,7 @@ test('3D material, lighting and visibility overrides survive project ZIP round t
     const restored = state.patch({ board: {}, ...result.settings })
     assert.deepEqual(restored.studio, snapshot.studio)
     assert.equal(restored.studio.solder, false)
+    assert.equal(restored.studio.exportAnnotations, false)
     assert.equal(
         state.patch({ studio: { components: true } }).studio.solder,
         false

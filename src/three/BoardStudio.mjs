@@ -7,9 +7,14 @@ import {
 } from 'pcb-scene3d-viewer/scene3d'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { AssemblyHighlights } from './AssemblyHighlights.mjs'
 import { AssemblyJob } from './AssemblyJob.mjs'
+import { AssemblyPlacements } from './AssemblyPlacements.mjs'
 import { BoardScene } from './BoardScene.mjs'
 import { StudioAppearance } from './StudioAppearance.mjs'
+import { StudioBadges } from './StudioBadges.mjs'
+import { StudioHighlights } from './StudioHighlights.mjs'
+import { StudioPointer } from './StudioPointer.mjs'
 import { StudioSolder } from './StudioSolder.mjs'
 
 /** One local Three.js workspace per loaded PCB, retained across tab switches. */
@@ -30,12 +35,17 @@ export class BoardStudio {
     #disposed = false
     #preset = 'isometric'
     #finish
+    #snapshot
+    #badges
+    #highlights
+    #pointer
+    #saving = false
 
     /** Prepare geometry asynchronously. The editor can replace this board before it completes. */
-    async mount(node, snapshot, progress) {
+    async mount(node, snapshot, progress, actions) {
+        this.#snapshot = snapshot
         const description = await BoardScene.create(snapshot)
         if (this.#disposed) return
-        this.#description = description
         const scene = PcbScene3dBoardMaterialPalette.forView(
             description,
             StudioAppearance.palette(this.#style)
@@ -47,6 +57,8 @@ export class BoardStudio {
         })
         this.#runtime = new PcbScene3dRuntime(node, scene, {
             loadRuntimeModules: () => this.#modules(),
+            // Keep the editor's multi-selection authoritative over the viewer's single pick.
+            setSelection: () => this.#runtime?.setSelectedDesignator(''),
             modelLoaderOptions: { allowNetworkModelFetch: false },
             setDiagnostics: (messages) => {
                 if (
@@ -67,7 +79,23 @@ export class BoardStudio {
         if (this.#disposed) return
         if (result !== 'complete' || !this.#renderer)
             throw new Error('3D initialization failed')
+        this.#description = AssemblyPlacements.resolve(description, this.#scene)
         this.#components()
+        this.#highlights = new StudioHighlights(
+            this.#scene,
+            description,
+            this.#snapshot
+        )
+        this.#badges = new StudioBadges(node, description, this.#snapshot)
+        this.#pointer = new StudioPointer(node, {
+            ...actions,
+            badge: (id) =>
+                this.#snapshot.badges.find((badge) => badge.id === id),
+            point: ({ x, y }, side) =>
+                this.#badges.point(this.#camera, new THREE.Vector2(x, y), side),
+            pick: ({ x, y }) =>
+                this.#highlights.pick(this.#camera, new THREE.Vector2(x, y))
+        })
         this.#painted = null
         this.#apply()
         // The runtime's earlier observer updates the aspect first. Keep
@@ -95,6 +123,16 @@ export class BoardStudio {
                     StudioAppearance.light(this, renderer, studio.#style)
                 }
                 this.#solder.apply(this, studio.#style, !!studio.#finish)
+                studio.#highlights?.apply(
+                    studio.#saving
+                        ? {
+                              highlightedFootprints:
+                                  studio.#snapshot.highlightedFootprints,
+                              highlightColor: studio.#snapshot.highlightColor
+                          }
+                        : studio.#snapshot
+                )
+                studio.#badges?.render(camera, studio.#snapshot)
                 const filter = StudioAppearance.dropShadow(
                     studio.#style,
                     camera
@@ -195,6 +233,22 @@ export class BoardStudio {
         this.#draw()
     }
 
+    /** Determine the visible face after orbiting, independent of the last preset button. */
+    visibleSide() {
+        return this.#badges?.side(this.#camera) ?? 'front'
+    }
+
+    /** Release gesture and hover state when this tab closes. */
+    pause() {
+        this.#pointer?.cancel()
+    }
+
+    /** Repaint annotations without preparing geometry or changing the camera. */
+    annotate(snapshot) {
+        this.#snapshot = snapshot
+        if (this.#highlights && !this.#disposed) this.#draw()
+    }
+
     /** Coalesce picker and slider updates without rebuilding the board or resetting the orbit. */
     update(style) {
         const old = this.#style
@@ -223,7 +277,33 @@ export class BoardStudio {
         this.#controls.dispatchEvent({ type: 'change' })
     }
 
-    /** Export the real assembly independently of zoom, selections and screen resolution. */
+    /** Pass only persistent annotations to the worker. Source bytes and hover state stay in the editor. */
+    #annotations() {
+        const {
+            badges,
+            badgeStyle,
+            highlightColor,
+            highlightedFootprints,
+            sourceFormat
+        } = this.#snapshot
+        if (
+            !this.#style.exportAnnotations ||
+            !(badges.length || highlightedFootprints.length)
+        )
+            return
+        return {
+            badges,
+            badgeStyle,
+            highlightColor,
+            sourceFormat,
+            selection: AssemblyHighlights.selection(
+                this.#description,
+                this.#snapshot
+            )
+        }
+    }
+
+    /** Export the assembly independently of zoom and screen resolution. */
     async assembly(format, name, progress) {
         if (this.#job || this.#disposed) throw new Error('Export unavailable.')
         this.#job = new AssemblyJob()
@@ -231,6 +311,7 @@ export class BoardStudio {
             return await this.#job.run(
                 {
                     description: this.#description,
+                    annotations: this.#annotations(),
                     style: this.#style,
                     preset: this.#preset,
                     format,
@@ -252,12 +333,24 @@ export class BoardStudio {
     async png(background) {
         this.#runtime.setSelectedDesignator('')
         this.#apply()
-        this.#renderer.render(this.#scene, this.#camera)
+        this.#saving = true
+        try {
+            this.#renderer.render(this.#scene, this.#camera)
+        } finally {
+            this.#saving = false
+        }
         const image = StudioAppearance.image(
             this.#renderer.domElement,
             background,
             StudioAppearance.shadow(this.#style, this.#camera)
         )
+        if (this.#snapshot.hoveredFootprintId) this.#draw()
+        if (this.#snapshot.badges.length)
+            await this.#badges.paint(
+                image.getContext('2d'),
+                image.width,
+                image.height
+            )
         return new Promise((resolve, reject) =>
             image.toBlob((blob) => {
                 if (blob) resolve(blob)
@@ -274,7 +367,14 @@ export class BoardStudio {
         this.#finish?.('cancelled')
         if (this.#frame) cancelAnimationFrame(this.#frame)
         this.#observer?.disconnect()
+        this.#pointer?.dispose()
+        this.#badges?.dispose()
+        this.#highlights?.dispose()
         this.#runtime?.dispose()
+        this.#snapshot = null
+        this.#highlights = null
+        this.#badges = null
+        this.#pointer = null
         this.#renderer = null
         this.#scene = null
         this.#controls = null

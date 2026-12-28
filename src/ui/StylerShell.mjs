@@ -40,7 +40,7 @@ export class StylerShell {
             )
             this.#remember('theme', root.dataset.theme)
         }
-        new StudioTabs(this.#state)
+        new StudioTabs(this.#state, this.#controller)
         this.#language(root.lang)
         locale.onchange = () => {
             this.#language(locale.value)

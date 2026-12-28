@@ -25,9 +25,11 @@ Open local models alongside the board to see the assembled PCB. Switch between
 zoom, fit and expand on desktop and mobile.
 
 Open **3D** for a rotatable board. Adjust its materials, move the light and
-tune the shadows. Save the camera view as a PNG or export the assembly as
-**STEP** or **GLB**. A project ZIP keeps your settings and referenced local
-models. The 3D tab uses WebGL 2 and loads its renderer on demand.
+tune the shadows. Click components to highlight them and drag badges onto
+either side. Both views share your annotations. Save the camera view as PNG
+or export **STEP** and **GLB** with or without annotations. A project ZIP
+keeps your settings and referenced local models. The 3D tab uses WebGL 2
+and loads its renderer on demand.
 
 The header offers help, German and English, and light and dark themes. The
 footer provides legal information and analytics settings. Optional usage

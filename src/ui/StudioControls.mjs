@@ -115,6 +115,20 @@ export class StudioControls {
             .join('')
     }
 
+    /** Reuse the original fields and their listeners, keeping text, focus order and IDs unique. */
+    static moveAnnotations(active) {
+        const destination = document
+            .querySelector(active ? '.studio-export' : '#exportProjectButton')
+            .closest('.control-group')
+        const group = (id) =>
+            document.getElementById(id).closest('.control-group')
+        destination.before(
+            group('highlightColorInput'),
+            group('addBadgeButton')
+        )
+        destination.after(group('hoveredComponentInfo'))
+    }
+
     /** Render local light controls and a separate PNG action for the 3D camera. */
     static lighting() {
         return `<section class="control-group">
@@ -128,6 +142,7 @@ export class StudioControls {
            </section>
            <section class="control-group studio-export">
                 <h2 class="panel-label">Export</h2>
+                ${this.#toggle('exportAnnotations', 'Highlights and badges in STEP and GLB', 'Markierungen und Badges in STEP und GLB')}
                 <div class="button-grid">
                 <button type="button" class="button button-secondary" data-studio-action="step" aria-label="Export STEP assembly" data-label-de="Baugruppe als STEP exportieren" disabled>${this.#icon('download')}STEP</button>
                 <button type="button" class="button button-secondary" data-studio-action="glb" aria-label="Export GLB assembly" data-label-de="Baugruppe als GLB exportieren" disabled>${this.#icon('download')}GLB</button>
@@ -236,9 +251,13 @@ export class StudioControls {
         document.querySelector('.workspace').insertAdjacentHTML(
             'beforeend',
             `
-            <div class="mobile-studio segmented-control"><button type="button" data-panel="colors" aria-pressed="true">${text('Colors', 'Farben')}</button><button type="button" data-panel="lights" aria-pressed="false">${text('Light & shadows', 'Licht & Schatten')}</button></div>
+            <div class="mobile-studio segmented-control">
+                <button type="button" data-panel="colors" aria-pressed="true">${text('Colors', 'Farben')}</button>
+                <button type="button" data-panel="lights" aria-pressed="false">${text('Lighting', 'Licht')}</button>
+                <button type="button" data-panel="annotations" aria-pressed="false">${text('Annotate', 'Markieren')}</button>
+            </div>
             <aside class="side-panel studio-panel" aria-label="3D colors" data-label-de="3D-Farben">${this.colors()}</aside>
-            <aside class="action-panel studio-panel" aria-label="Lighting & export" data-label-de="Licht und Export">${this.lighting()}</aside>`
+            <aside class="action-panel studio-panel" aria-label="Lighting, annotations and export" data-label-de="Licht, Markierungen und Export">${this.lighting()}</aside>`
         )
         // Clone before translation so the two groups retain both languages and independent focus.
         const presetGroup = document
@@ -251,7 +270,7 @@ export class StudioControls {
             .querySelector('#help')
             .insertAdjacentHTML(
                 'beforeend',
-                `<h3>3D</h3><p>${text('Drag to orbit in Isometric, scroll or pinch to zoom. Change the board colors and lighting, then save the current view as PNG. STEP and GLB export the assembly with the visible components. The project ZIP stores your 3D settings and local models. Missing component models use simplified shapes.', 'Ziehe in der isometrischen Ansicht zum Drehen. Zoome mit Mausrad oder zwei Fingern. Nach dem Anpassen der Farben und der Beleuchtung kannst du die Ansicht als PNG speichern. STEP und GLB exportieren die Baugruppe mit den sichtbaren Bauteilen. Das Projekt-ZIP enthält deine 3D-Einstellungen und lokale Modelle. Fehlende Bauteilmodelle werden vereinfacht dargestellt.')}</p>`
+                `<h3>3D</h3><p>${text('Drag to orbit in Isometric, scroll or pinch to zoom. Click parts to highlight them. Add badges to the visible side and drag them into place. Both views share your annotations. PNG saves the current view. STEP and GLB include raised badges on both sides. Turn off highlights and badges for clearance checks. The project ZIP stores your 3D settings and local models. Missing component models use simplified shapes.', 'Ziehe in der isometrischen Ansicht zum Drehen. Zoome mit Mausrad oder zwei Fingern. Klicke zum Markieren auf Bauteile. Füge Badges auf der sichtbaren Seite hinzu und ziehe sie an die gewünschte Stelle. Beide Ansichten teilen sich die Markierungen und Badges. PNG speichert die aktuelle Ansicht. STEP und GLB enthalten erhabene Badges auf beiden Seiten. Schalte Markierungen und Badges für eine Kollisionsprüfung aus. Das Projekt-ZIP enthält deine 3D-Einstellungen und lokale Modelle. Fehlende Bauteilmodelle werden vereinfacht dargestellt.')}</p>`
             )
     }
 }

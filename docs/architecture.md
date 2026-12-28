@@ -135,8 +135,26 @@ PNG export waits for the model completion event, renders synchronously
 and composites the current backdrop and shadow. The ZIP stores validated
 `studio` settings. Camera pose, generated meshes and GPU resources stay local.
 
+The two tabs share one set of annotation controls and one project state.
+`StudioPointer` separates component taps and badge drags from orbit gestures.
+`StudioFootprints` maps model owners to the source IDs. `StudioHighlights`
+tints the selected meshes or draws an outline over a bare footprint.
+`StudioBadges` projects source coordinates onto the visible face and inverts
+that projection during dragging. It composites the same SVG over a 3D PNG.
+While 3D is active, the 2D worker defers redraws until the user returns.
+
 `AssemblyJob` starts a single-use module worker for each STEP or GLB download.
 The worker uses the same prepared scene, local model data, visibility and
-effective colors as the viewer. `StudioAssembly` uses the assembly builder and
+effective colors as the viewer. `AssemblyPlacements` carries a model-local
+half-turn from the loaded Altium scene into the export for embedded models
+with an off-center origin. It checks the owner, anchor and actual rotation
+without changing the original PCB. `StudioAssembly` uses the assembly builder and
 writers from `pcb-scene3d-viewer`. It transfers the result buffer and model
 warnings to the UI. Cancelling or opening another board terminates the worker.
+
+When `studio.exportAnnotations` is enabled, the worker receives the selected
+part indices, badge data and colors. `AssemblyHighlights` colors the matching
+model pieces. `AssemblyBadges` places closed solids above the local board and
+component bounds on each face. `BadgeGlyphs` traces local font contours or
+uses the bundled stroke font if a worker canvas is unavailable. The same
+geometry goes to both writers. Hover and screen shadows stay out of the model.

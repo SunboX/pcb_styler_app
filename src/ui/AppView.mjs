@@ -157,6 +157,26 @@ export class AppView {
         )
     }
 
+    /** Refresh only the shared controls touched in 3D, without reading binary source data. */
+    renderAnnotations(snapshot, keys, hoveredComponent) {
+        if (keys.includes('hoveredFootprintId')) {
+            this.#display.hoveredComponent = hoveredComponent
+            this.#renderHoveredComponentInfo(hoveredComponent)
+        }
+        if (
+            keys.includes('highlightedFootprints') ||
+            keys.includes('highlightColor')
+        ) {
+            this.#display.count = snapshot.highlightedFootprints.length
+            this.#renderHighlightState(snapshot)
+            if (this.#highlightSummaryNode)
+                this.#highlightSummaryNode.textContent =
+                    this.#messages.highlights(this.#display.count)
+        }
+        if (keys.includes('badges') || keys.includes('badgeStyle'))
+            this.#badgeControls.render(snapshot)
+    }
+
     /**
      * Renders status text.
      * @param {string} value

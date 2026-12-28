@@ -11,16 +11,19 @@ import {
     PcbAssemblyStepWriter,
     PcbScene3dStepLoader
 } from 'pcb-scene3d-viewer/scene3d'
+import { AssemblyBadges } from './AssemblyBadges.mjs'
+import { AssemblyHighlights } from './AssemblyHighlights.mjs'
 
 /** Writes physical assemblies from the same prepared scene that drives the 3D tab. */
 export class StudioAssembly {
     /**
-     * @param {{description: object, style: object, format: 'step'|'glb', name: string, preset?: string, onProgress?: (percent: number) => void}} options
+     * @param {{description: object, style: object, annotations?: object, format: 'step'|'glb', name: string, preset?: string, onProgress?: (percent: number) => void}} options
      * @returns {Promise<{bytes: Uint8Array, contentType: string, diagnostics: object[], meshCount: number}>}
      */
     static async create({
         description,
         style,
+        annotations,
         format,
         name,
         preset,
@@ -45,6 +48,16 @@ export class StudioAssembly {
         const assembly = {
             name: PcbAssemblyMeshUtils.safeName(name) || 'pcb-assembly',
             meshes: StudioAssembly.#colorMeshes(meshes, style, format)
+        }
+        if (annotations && style.exportAnnotations !== false) {
+            const marked = AssemblyHighlights.apply(
+                description,
+                annotations,
+                assembly.meshes
+            )
+            assembly.meshes = marked.concat(
+                AssemblyBadges.build(description, annotations, marked)
+            )
         }
         onProgress?.(80)
         const isGlb = format === 'glb'

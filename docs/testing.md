@@ -63,6 +63,15 @@ a desktop and a phone-sized viewport.
 
 ## 3D checks
 
+- On both demos, select two parts, clear one, then hide the components.
+  Check the outline against the footprint. Orbiting or pinching must leave
+  the selection intact. Try **Annotate** at phone width.
+- Move and rotate a badge on each side. Check their positions after zooming,
+  switching tabs, exporting a PNG and reopening a project ZIP.
+- Export STEP and GLB before marking, after marking and with annotation export
+  off. Check part colors, readable raised lettering on both faces and the
+  absence of added geometry and tints in the final pair. Check that the ZIP
+  remembers the switch and that the PNG still includes the visible badge.
 - Compare the positions and labels of all four color tiles and the Manual,
   KiCad and Altium buttons between tabs. Switch profiles from either side,
   unlink on the bottom view, change only the 3D profile and reopen a project
