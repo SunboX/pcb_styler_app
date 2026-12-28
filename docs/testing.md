@@ -106,6 +106,11 @@ a desktop and a phone-sized viewport.
   colors, lights, shadows, background, visibility, zoom and language.
   Check the PNG after all parts load. Check both ZIP restore and return to 2D.
 - Confirm the Altium sample can copy the original PcbDoc material colors.
+  Tracks must then lie under the solder mask, as in ECAD Forge. Each of the
+  four color tiles must show them in copper color again. Toggle **Tracks under
+  solder mask** with either palette, change the solder mask and check the
+  tint, the PNG, a GLB export and a reopened project ZIP. In the KiCad and
+  Altium profiles the switch is off. Turning it on continues in Manual.
   Check a browser without WebGL 2 retains a working 2D tab.
 - Compare both assemblies with ECAD Forge, including the RP2040 pin headers,
   USB connector, crystal and empty R1 footprint. Check 29 populated RP2040

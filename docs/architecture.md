@@ -115,6 +115,14 @@ survive tab switches and project ZIP round trips. The common SVG outline
 of a named scheme stays in 2D. In 3D the corresponding substrate uses a
 darker tint of its mask. An explicit core color from a PcbDoc takes precedence.
 
+`studio.coveredTracks` places tracks and pours under the solder mask.
+`StudioSettings.materials` then replaces both copper colors with the tint from
+`CoveredCopper`, for the controls, the viewer and assembly exports alike. The
+stored colors stay unchanged. `CoveredCopper` follows the internal formula of
+`pcb-scene3d-viewer`, which applies only to boards without editable copper
+colors. A test compares both results. Fixed profiles ignore the setting because
+they identify the copper layers by color.
+
 `StudioTabs` keeps the 2D canvas mounted and loads `BoardStudio` dynamically.
 `BoardScene` reuses the parsed board. For KiCad it passes the toolkit's
 CircuitJSON projection to the same 3D adapter as ECAD Forge. This keeps

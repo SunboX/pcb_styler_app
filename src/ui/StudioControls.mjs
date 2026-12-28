@@ -38,12 +38,16 @@ export class StudioControls {
         surface: '#255422',
         tracks: '#26712f',
         fills: '#26712f',
-        edge: '#c9ca78'
+        edge: '#c9ca78',
+        coveredTracks: true
     })
     static palettes = Object.fromEntries(
         schemes.map(([id]) => [
             id,
-            StudioSettings.fromLayers(StylePresets.create(id))
+            {
+                ...StudioSettings.fromLayers(StylePresets.create(id)),
+                coveredTracks: false
+            }
         ])
     )
 
@@ -57,7 +61,7 @@ export class StudioControls {
         return `<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-${name}"/></svg>`
     }
 
-    /** Switch linked colors, component and solder visibility or shadow rendering. */
+    /** Switch linked colors, covered tracks, component and solder visibility or shadow rendering. */
     static #toggle(key, en, de) {
         return `<label class="studio-switch">${this.#text(en, de)}<input type="checkbox" role="switch" data-studio="${key}"></label>`
     }
@@ -97,6 +101,7 @@ export class StudioControls {
             </div>
             ${this.#toggle('linked', 'Link with 2D', 'Mit 2D koppeln')}</section>
             <section class="control-group studio-paint"><h2 class="panel-label">${this.#text('Materials', 'Materialien')}</h2>
+            ${this.#toggle('coveredTracks', 'Tracks under solder mask', 'Leiterbahnen unter Lötstopplack')}
             ${rows}<button type="button" class="studio-link" data-studio-action="auto">${this.#text('Use theme background', 'Design-Hintergrund verwenden')}</button></section>
             <section class="control-group">
                 ${this.#toggle('components', 'Show components', 'Bauteile anzeigen')}

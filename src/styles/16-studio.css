@@ -303,8 +303,12 @@
     background: var(--button-orange);
 }
 .studio-switch:has(:disabled),
+.studio-color:has(:disabled),
 .studio-range:has(:disabled) {
     opacity: 0.5;
+    cursor: default;
+}
+.studio-color:has(:disabled) :is(label, input) {
     cursor: default;
 }
 .studio-shadow .studio-switch {

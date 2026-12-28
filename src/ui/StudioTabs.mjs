@@ -184,6 +184,8 @@ export class StudioTabs {
         return {
             ...studio,
             ...StudioSettings.fromTheme(theme, 'front'),
+            // Editor profiles identify the copper layers by color.
+            coveredTracks: false,
             back: StudioSettings.fromTheme(theme, 'back')
         }
     }
@@ -197,10 +199,21 @@ export class StudioTabs {
 
     /** Only actual PcbDoc appearance records enable the original material shortcut. */
     #filePalette() {
-        return StudioSettings.fromAltium(
+        const colors = StudioSettings.fromAltium(
             this.#snapshot.board?.pcb?.appearance3d,
             this.#showBottom() ? 'back' : 'front'
         )
+        // The file describes a finished board, whose mask covers the tracks.
+        return colors && { ...colors, coveredTracks: true }
+    }
+
+    /** Editable materials of the visible face, including those of a fixed editor profile. */
+    #faceColors() {
+        const style = this.#style()
+        const { surface, edge, tracks, fills } =
+            this.#showBottom() && style.back ? style.back : style
+        const { coveredTracks } = style
+        return { surface, edge, tracks, fills, coveredTracks }
     }
 
     /** Use immutable, validated settings for both the form and the rendered image. */
@@ -211,6 +224,7 @@ export class StudioTabs {
             this.#showBottom() && style.back
                 ? { ...style, ...style.back }
                 : style
+        const visible = StudioSettings.materials(display)
         const filePalette = this.#filePalette()
         this.#pressed(
             '#studioPresetControls button',
@@ -230,7 +244,7 @@ export class StudioTabs {
         $('#panel3d').style.backgroundColor = this.#backdrop
         for (const input of all('[data-studio]')) {
             const key = input.dataset.studio
-            const value = display[key]
+            const value = visible[key]
             if (input.type === 'checkbox') {
                 input.checked = value
                 if (key === 'solder') input.disabled = !style.components
@@ -248,6 +262,9 @@ export class StudioTabs {
                 const color = value || this.#backdrop
                 if (input.value !== color) input.value = color
                 const hex = $(`[data-hex="${key}"]`)
+                // Covered copper takes its color from the mask.
+                input.disabled = hex.disabled =
+                    style.coveredTracks && ['tracks', 'fills'].includes(key)
                 if (document.activeElement !== hex)
                     hex.value = color.toUpperCase()
             }
@@ -279,10 +296,9 @@ export class StudioTabs {
     /** Select a material manually without affecting the flat drawing. */
     #changeColor(key, color) {
         if (key === 'background') return this.#patch({ background: color })
-        const style = this.#style()
-        const { surface, edge, tracks, fills } =
-            this.#showBottom() && style.back ? style.back : style
-        const colors = { surface, edge, tracks, fills, [key]: color }
+        const previous = this.#faceColors()
+        const { surface, edge } = previous
+        const colors = { ...previous, [key]: color }
         if (key === 'surface' && edge === StudioSettings.substrate(surface))
             colors.edge = StudioSettings.substrate(color)
         this.#manual(colors)
@@ -298,6 +314,15 @@ export class StudioTabs {
                 linked: false
             })
         }
+        if (key === 'linked')
+            // The drawing shows its copper color, so the linked board starts with it.
+            return this.#patch({ linked: true, coveredTracks: false })
+        if (key === 'coveredTracks' && this.#style().back)
+            // Fixed profiles have no covered copper. Continue with their materials.
+            return this.#manual({
+                ...this.#faceColors(),
+                coveredTracks: input.checked
+            })
         if (input.type === 'color') return this.#changeColor(key, input.value)
         this.#patch({
             [key]:

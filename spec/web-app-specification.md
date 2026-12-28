@@ -71,6 +71,10 @@ exports. The application works without an account or analytics consent.
    In the 3D view and PNG, keep the perimeter free of added strokes and
    show only the silkscreen on the side facing the camera. Show tracks
    completely on top of the pours that they cross, as in 2D.
+   Offer **Tracks under solder mask** to tint tracks and pours like the mask,
+   as in ECAD Forge. Switch it on with the PcbDoc and ECAD Forge colors and off
+   with the four schemes. Default to off for new boards and older projects.
+   Apply it to PNG, STEP and GLB and keep it in the ZIP.
 3. Update brightness, direction, elevation, warmth, shadow strength and
    softness without resetting the camera. Allow disabling shadows.
 4. Keep renderer, helpers and workers on the app origin. Do not fetch

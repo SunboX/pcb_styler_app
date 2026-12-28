@@ -3,6 +3,7 @@
 
 import { RenderPalette } from '../ui/RenderPalette.mjs'
 import { StylePresets } from '../ui/StylePresets.mjs'
+import { CoveredCopper } from './CoveredCopper.mjs'
 
 const limits = {
     brightness: [20, 200],
@@ -25,6 +26,7 @@ const defaults = {
     shadows: true,
     components: true,
     solder: true,
+    coveredTracks: false,
     exportAnnotations: true,
     linked: true
 }
@@ -116,6 +118,18 @@ export class StudioSettings {
     }
 
     /**
+     * Resolves the visible materials. Covered tracks and pours share one tint
+     * of the solder mask, while the stored copper colors stay available.
+     * @param {object} style
+     * @returns {object}
+     */
+    static materials(style) {
+        if (!style.coveredTracks) return style
+        const copper = CoveredCopper.color(style.surface)
+        return { ...style, tracks: copper, fills: copper, back: undefined }
+    }
+
+    /**
      * Starts a board with its own 2D palette and optional saved 3D settings.
      * The unstyled 2D preset uses black with hidden tracks, so start with
      * the copper palette in 3D until the user chooses a layer style.
@@ -186,6 +200,7 @@ export class StudioSettings {
                 'linked',
                 'components',
                 'solder',
+                'coveredTracks',
                 'shadows',
                 'exportAnnotations'
             ]) {

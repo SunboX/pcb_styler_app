@@ -27,6 +27,7 @@ test('3D starts with a readable copper palette and maps the 2D zone opacity', ()
         softness: 48,
         components: true,
         solder: true,
+        coveredTracks: false,
         exportAnnotations: true,
         shadows: true,
         linked: true
@@ -96,6 +97,7 @@ test('3D accepts only hex colors, booleans and bounded finite numbers', () => {
             softness: NaN,
             components: 1,
             solder: 'false',
+            coveredTracks: 'true',
             exportAnnotations: 'false',
             shadows: 'false',
             linked: 'true',

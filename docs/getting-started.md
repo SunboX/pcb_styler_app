@@ -78,6 +78,13 @@ colors.
    mask, select **Bottom** before copying. The zone tint is derived.
    **ECAD Forge green** reproduces the standard green KiCad preview for boards
    without saved Altium materials.
+
+    **Tracks under solder mask** covers tracks and copper zones as in ECAD
+    Forge. Both then show a lighter tint of the solder mask, and their color
+    fields are locked. **Use PcbDoc colors** and **ECAD Forge green** switch it
+    on. The four color tiles and **Link with 2D** switch it off and show the
+    copper color. You can change it at any time without losing your colors.
+
 4. Adjust brightness, light direction, elevation and warmth. Toggle shadows
    or adjust strength and softness. **Reset** restores the lighting and shadow
    defaults. A custom background stays the same when switching the interface

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { PcbScene3dBoardMaterialPalette } from 'pcb-scene3d-viewer/scene3d'
+import { StudioSettings } from '../core/StudioSettings.mjs'
 
 /** Adapts the generated board materials and the two opposed studio lights. */
 export class StudioAppearance {
@@ -9,14 +10,16 @@ export class StudioAppearance {
     static palette(style) {
         const color = (value) =>
             value ? Number.parseInt(value.slice(1), 16) : undefined
+        const { surface, edge, tracks, fills, back } =
+            StudioSettings.materials(style)
         return {
-            surfaceColor: color(style.surface),
-            edgeColor: color(style.edge),
+            surfaceColor: color(surface),
+            edgeColor: color(edge),
             separateCoveredCopper: true,
-            coveredTrackColor: color(style.tracks),
-            coveredFillColor: color(style.fills),
-            bottomCoveredTrackColor: color(style.back?.tracks),
-            bottomCoveredFillColor: color(style.back?.fills)
+            coveredTrackColor: color(tracks),
+            coveredFillColor: color(fills),
+            bottomCoveredTrackColor: color(back?.tracks),
+            bottomCoveredFillColor: color(back?.fills)
         }
     }
 
@@ -28,6 +31,7 @@ export class StudioAppearance {
             previous.edge !== style.edge ||
             previous.tracks !== style.tracks ||
             previous.fills !== style.fills ||
+            previous.coveredTracks !== style.coveredTracks ||
             previous.back?.tracks !== style.back?.tracks ||
             previous.back?.fills !== style.back?.fills
         )
