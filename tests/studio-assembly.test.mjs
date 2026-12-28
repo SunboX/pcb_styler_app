@@ -118,6 +118,84 @@ test('GLB preserves the scale, view preset, independent face materials and local
     assert.ok(byName.has('component-U1-body'))
 })
 
+test('GLB keeps copper surfaces of different colors apart while STEP stays exact', async () => {
+    const options = fixture()
+    options.style.components = false
+    const { detail } = options.description
+    const layers = [
+        ['top', 1],
+        ['bottom', 32]
+    ]
+    detail.fills = layers.map(([, layerCode]) => ({
+        layerCode,
+        points: [
+            { x: -50, y: -50 },
+            { x: 150, y: -50 },
+            { x: 150, y: 150 },
+            { x: -50, y: 150 }
+        ]
+    }))
+    detail.pads = [
+        {
+            x: 100,
+            y: 100,
+            sizeTopX: 40,
+            sizeTopY: 40,
+            sizeBottomX: 40,
+            sizeBottomY: 40,
+            shapeTop: 2,
+            shapeBottom: 2,
+            holeDiameter: 0
+        }
+    ]
+    detail.vias = [{ x: 0, y: 0, diameter: 30, holeDiameter: 16 }]
+    const before = structuredClone(options.description)
+
+    const glb = await StudioAssembly.create({ ...options, format: 'glb' })
+    const { nodes, meshes, accessors } = documentOf(glb.bytes)
+    /** Bounds in mils. The board lies in the XZ plane of a glTF file. */
+    const boundsOf = (name) => {
+        const node = nodes.find((entry) => entry.name === name)
+        assert.ok(node, name)
+        const { POSITION } = meshes[node.mesh].primitives[0].attributes
+        const { min, max } = accessors[POSITION]
+        // Equal shapes share one mesh and differ in the place of their node.
+        const place = (corner) =>
+            corner.map((v, axis) => v + (node.translation?.[axis] || 0))
+        return { min: place(min), max: place(max) }
+    }
+    const mil = 0.0000254
+    const heights = layers.map(([side], index) =>
+        ['copper-SIDE-fill-', 'copper-SIDE-track-', 'pad-SIDE-'].map((name) => {
+            const { min, max } = boundsOf(
+                name.replace('SIDE', side) +
+                    (name.startsWith('pad') ? 1 : index + 1)
+            )
+            return (side === 'top' ? max[1] : -min[1]) / mil
+        })
+    )
+    for (const [fill, track, pad] of heights) {
+        // Half of the board and the copper, which has one height in the scene.
+        assert.ok(Math.abs(fill - 32.2) < 0.01, `pour ${fill}`)
+        assert.ok(track - fill > 0.2 && track - fill < 0.3, `track ${track}`)
+        assert.ok(pad - track > 0.2 && pad - track < 0.3, `pad ${pad}`)
+    }
+    // The plating stands in front of the wall that the drill leaves in the board.
+    const via = boundsOf('via-1')
+    const width = (via.max[0] - via.min[0]) / mil
+    assert.ok(width > 29 && width < 29.7, `via ${width}`)
+
+    const step = new TextDecoder().decode(
+        (await StudioAssembly.create({ ...options, format: 'step' })).bytes
+    )
+    const points = [
+        ...step.matchAll(/CARTESIAN_POINT\('[^']*',\(([^)]*)\)\)/gu)
+    ].map(([, point]) => point.split(',').map(Number))
+    const highest = Math.max(...points.map(([, y]) => Math.abs(y)))
+    assert.ok(Math.abs(highest / 0.0254 - 32.2) < 0.001, `STEP ${highest}`)
+    assert.deepEqual(options.description, before)
+})
+
 test('STEP keeps a solid in millimetres and omits hidden parts without mutating the scene', async () => {
     const options = fixture()
     options.style.components = false
