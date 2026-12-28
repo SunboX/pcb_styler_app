@@ -56,6 +56,13 @@ a desktop and a phone-sized viewport.
 
 ## 3D checks
 
+- Compare the positions and labels of all four color tiles and the Manual,
+  KiCad and Altium buttons between tabs. Switch profiles from either side,
+  unlink on the bottom view, change only the 3D profile and reopen a project
+  ZIP. Check both faces and return to Manual to recover the prior colors.
+- Switch between all four schemes. Inspect the substrate at drilled holes,
+  mask openings and the board outline. Check that the substrate follows
+  solder-mask edits until overridden and component finishes stay unchanged.
 - Confirm the 3D worker loads only after opening the tab. Replace a board
   during loading and check the new board keeps its own components.
 - On both demos, inspect the top, bottom and isometric views and change

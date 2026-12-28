@@ -10,7 +10,7 @@ const swatches = [
     ['surface', 'Solder mask', 'Lötstopplack'],
     ['tracks', 'Tracks', 'Leiterbahnen'],
     ['fills', 'Copper zones', 'Kupferflächen'],
-    ['edge', 'Board edge', 'Platinenkante'],
+    ['edge', 'Substrate', 'Substrat'],
     ['background', 'Background', 'Hintergrund']
 ]
 const lights = [
@@ -62,14 +62,23 @@ export class StudioControls {
         return `<label class="studio-switch">${this.#text(en, de)}<input type="checkbox" role="switch" data-studio="${key}"></label>`
     }
 
-    /** Build the two 3D color panels, independent of the SVG layer editor. */
-    static colors() {
+    /** Use the same named swatches in both views, with separate actions and selection state. */
+    static schemes(view) {
+        const attribute = view === '2d' ? 'data-layer-scheme' : 'data-scheme'
         const tiles = schemes
             .map(([name, en, de]) => {
                 const { surface, tracks } = this.palettes[name]
-                return `<button type="button" data-scheme="${name}" aria-pressed="false"><i style="--mask:${surface};--copper:${tracks}"></i>${this.#text(en, de)}</button>`
+                return `<button type="button" ${attribute}="${name}" aria-pressed="false"><i aria-hidden="true" style="--mask:${surface};--copper:${tracks}"></i>${this.#text(en, de)}</button>`
             })
             .join('')
+        return `<div class="studio-row">
+            <h2 class="panel-label">${this.#text('Color scheme', 'Farbschema')}</h2>
+            <span class="scheme-status" role="status" hidden>${this.#text('Custom colors', 'Eigene Farben')}</span>
+        </div><div class="scheme-grid">${tiles}</div>`
+    }
+
+    /** Build the two 3D color panels, independent of the SVG layer editor. */
+    static colors() {
         const rows = swatches
             .map(
                 ([key, en, de]) => `<div class="studio-color">
@@ -81,11 +90,12 @@ export class StudioControls {
         </div>`
             )
             .join('')
-        return `<section class="control-group studio-presets"><h2 class="panel-label">${this.#text('Color scheme', 'Farbschema')}</h2>
-            <div class="scheme-grid">${tiles}</div>
+        return `<section class="control-group palette-choice studio-presets">
+            <div class="scheme-options">${this.schemes('3d')}
             <button type="button" class="button button-secondary" data-studio-action="file" hidden>${this.#icon('color-swatch')}${this.#text('Use PcbDoc colors', 'PcbDoc-Farben laden')}</button>
             <button type="button" class="button button-secondary" data-studio-action="forge" hidden>${this.#icon('color-swatch')}${this.#text('ECAD Forge green', 'ECAD Forge Grün')}</button>
-            ${this.#toggle('linked', 'Follow 2D colors', '2D-Farben übernehmen')}</section>
+            </div>
+            ${this.#toggle('linked', 'Link with 2D', 'Mit 2D koppeln')}</section>
             <section class="control-group studio-paint"><h2 class="panel-label">${this.#text('Materials', 'Materialien')}</h2>
             ${rows}<button type="button" class="studio-link" data-studio-action="auto">${this.#text('Use theme background', 'Design-Hintergrund verwenden')}</button></section>
             <section class="control-group">${this.#toggle('components', 'Show components', 'Bauteile anzeigen')}</section>`
@@ -213,6 +223,13 @@ export class StudioControls {
                 'beforeend',
                 this.legend('kicad') + this.legend('altium')
             )
+        document
+            .querySelector('#stylePalette')
+            .insertAdjacentHTML(
+                'beforeend',
+                this.schemes('2d') +
+                    `<button type="button" class="button button-secondary" data-layer-scheme="default" aria-pressed="false">${icon('color-swatch')}${text('Default', 'Standard')}</button>`
+            )
         document.querySelector('.workspace').insertAdjacentHTML(
             'beforeend',
             `
@@ -220,6 +237,13 @@ export class StudioControls {
             <aside class="side-panel studio-panel" aria-label="3D colors" data-label-de="3D-Farben">${this.colors()}</aside>
             <aside class="action-panel studio-panel" aria-label="Lighting & export" data-label-de="Licht und Export">${this.lighting()}</aside>`
         )
+        // Clone before translation so the two groups retain both languages and independent focus.
+        const presetGroup = document
+            .querySelector('.render-choice')
+            .cloneNode(true)
+        presetGroup.querySelector('.preset-controls').id =
+            'studioPresetControls'
+        document.querySelector('.studio-panel.side-panel').prepend(presetGroup)
         document
             .querySelector('#help')
             .insertAdjacentHTML(

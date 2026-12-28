@@ -30,7 +30,9 @@ colors.
 
 ## Style the drawing
 
-1. In **Manual**, use **Color scheme** to apply a palette. **Default** gives
+1. In **Manual**, select **Copper**, **Jade**, **Sapphire** or **Graphite**
+   from the same color tiles as in 3D. **Custom colors** appears when the
+   edited layers no longer match a preset. **Default** gives
    a dark board with grey pads and silkscreen. Routing details start hidden
    in this scheme. The **KiCad** and **Altium** presets show routing on both
    sides. A legend lists the profile colors. Switch back to **Manual** to
@@ -56,10 +58,17 @@ colors.
 1. Open a board, then select **3D**. Drag to orbit in **Isometric** or pan in
    **Top** and **Bottom**. Scroll, pinch or use the zoom buttons. Fit restores
    the chosen camera preset. Switch to **2D** to edit badges and highlights.
-2. **Follow 2D colors** adapts the layer palette for the board materials.
-   The plain 2D default starts with Copper in 3D to show the routing. Choose a
-   3D palette or enter a color to edit the 3D view independently. Enable
-   the switch to follow 2D again.
+2. Both tabs offer **Manual**, **KiCad** and **Altium**. With **Link with 2D**
+   on, switching profiles in either tab changes both views. Switch it off for
+   independent profiles. The fixed profiles use the corresponding copper
+   colors on each side. Return to **Manual** to restore your own materials.
+   The plain 2D default starts with Copper in 3D to show the routing.
+
+    Choosing a 3D color tile or editing a board material switches to independent
+    manual colors. Each tile sets a matching **Substrate** color for cut edges
+    and exposed laminate. Changing the solder mask adjusts this shade until you
+    override it. Enable **Link with 2D** to follow the drawing again.
+
 3. For an Altium board with saved material colors, **Use PcbDoc colors**
    copies its solder mask, copper and core colors into the 3D palette.
    This differs from the Altium 2D editor profile. To use the underside

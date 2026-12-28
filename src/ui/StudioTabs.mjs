@@ -54,12 +54,17 @@ export class StudioTabs {
                 this.#refresh()
             }
         }
+        for (const button of all('#studioPresetControls button')) {
+            button.onclick = () => {
+                const renderPreset = button.dataset.renderPreset
+                if (this.#snapshot.studio.linked)
+                    this.#state.setValue('renderPreset', renderPreset)
+                else this.#patch({ renderPreset })
+            }
+        }
         for (const button of all('[data-scheme]')) {
             button.onclick = () =>
-                this.#patch({
-                    ...StudioControls.palettes[button.dataset.scheme],
-                    linked: false
-                })
+                this.#manual(StudioControls.palettes[button.dataset.scheme])
         }
         for (const input of all('[data-studio]'))
             input.oninput = () => this.#edit(input)
@@ -122,7 +127,7 @@ export class StudioTabs {
         const theme = StudioControls.themes[snapshot.renderPreset]
         $('#kicadLegend').hidden = snapshot.renderPreset !== 'kicad'
         $('#altiumLegend').hidden = snapshot.renderPreset !== 'altium'
-        $('.palette-choice').hidden = !!theme
+        $('#stylePalette').hidden = !!theme
         $('.side-panel .layers').hidden = !!theme
         if (theme)
             $('#panel2d').style.setProperty(
@@ -142,15 +147,19 @@ export class StudioTabs {
         } else if (changed && this.#active) this.#refresh()
     }
 
-    /** Each face follows its corresponding fixed 2D copper layer until unlinked. */
+    /** Fixed profiles overlay both copper faces without overwriting the manual material settings. */
     #style() {
-        const { renderPreset } = this.#snapshot
+        const { studio: settings, renderPreset: flatPreset } = this.#snapshot
+        const renderPreset = settings.linked
+            ? flatPreset
+            : settings.renderPreset
         const studio = {
-            ...this.#snapshot.studio,
+            ...settings,
+            renderPreset,
             dark: document.documentElement.dataset.theme === 'dark'
         }
         const theme = StudioControls.themes[renderPreset]
-        if (!studio.linked || !theme) return studio
+        if (!theme) return studio
         return {
             ...studio,
             ...StudioSettings.fromTheme(theme, 'front'),
@@ -182,6 +191,14 @@ export class StudioTabs {
                 ? { ...style, ...style.back }
                 : style
         const filePalette = this.#filePalette()
+        this.#pressed(
+            '#studioPresetControls button',
+            $(
+                `#studioPresetControls [data-render-preset="${style.renderPreset}"]`
+            )
+        )
+        $('.studio-presets .scheme-options').hidden =
+            style.renderPreset !== 'manual'
         $('[data-studio-action="file"]').hidden = !filePalette
         $('[data-studio-action="forge"]').hidden = !!filePalette
         this.#backdrop =
@@ -213,46 +230,48 @@ export class StudioTabs {
             }
         }
         $('[data-studio-action="auto"]').disabled = !style.background
+        let matched = false
         for (const tile of all('.studio-presets button')) {
             const colors =
                 StudioControls.palettes[tile.dataset.scheme] ??
                 (tile.dataset.studioAction === 'forge'
                     ? StudioControls.forge
                     : filePalette)
-            if (!colors) continue
-            tile.setAttribute(
-                'aria-pressed',
-                String(
-                    Object.keys(colors).every(
-                        (key) => colors[key] === display[key]
-                    )
-                )
-            )
+            const active =
+                !tile.hidden &&
+                !!colors &&
+                Object.keys(colors).every((key) => colors[key] === display[key])
+            tile.setAttribute('aria-pressed', String(active))
+            if (active) matched = true
         }
+        $('.studio-presets .scheme-status').hidden = matched
         this.#studio?.update(style)
+    }
+
+    /** Pin a full set of materials to the 3D view without changing the SVG layers. */
+    #manual(colors) {
+        this.#patch({ ...colors, renderPreset: 'manual', linked: false })
     }
 
     /** Select a material manually without affecting the flat drawing. */
     #changeColor(key, color) {
+        if (key === 'background') return this.#patch({ background: color })
         const style = this.#style()
         const { surface, edge, tracks, fills } =
             this.#showBottom() && style.back ? style.back : style
-        this.#patch(
-            key === 'background'
-                ? { background: color }
-                : { surface, edge, tracks, fills, [key]: color, linked: false }
-        )
+        const colors = { surface, edge, tracks, fills, [key]: color }
+        if (key === 'surface' && edge === StudioSettings.substrate(surface))
+            colors.edge = StudioSettings.substrate(color)
+        this.#manual(colors)
     }
 
     /** Native range and color events preview the setting continuously. */
     #edit(input) {
         const key = input.dataset.studio
         if (key === 'linked' && !input.checked) {
-            // Pin the currently displayed palette, including an editor preset.
-            const style = this.#style()
+            // Keep the profile and both faces, even when unlinking from the underside.
             return this.#patch({
-                ...style,
-                ...(this.#showBottom() ? style.back : {}),
+                renderPreset: this.#snapshot.renderPreset,
                 linked: false
             })
         }
@@ -330,9 +349,9 @@ export class StudioTabs {
             case 'fit':
                 return this.#studio?.preset()
             case 'forge':
-                return this.#patch({ ...StudioControls.forge, linked: false })
+                return this.#manual(StudioControls.forge)
             case 'file':
-                return this.#patch({ ...this.#filePalette(), linked: false })
+                return this.#manual(this.#filePalette())
             case 'auto':
                 return this.#patch({ background: '' })
             case 'retry':

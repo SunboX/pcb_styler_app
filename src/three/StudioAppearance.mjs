@@ -29,37 +29,62 @@ export class StudioAppearance {
         )
     }
 
-    /** Recolor only generated board surfaces. Component finishes retain their original materials. */
-    static paint(scene, style) {
-        scene.traverse((mesh) => {
-            const material = mesh.material
+    /** Skip placed models even if a component mesh shares a generated board name. */
+    static paint(node, style) {
+        if (node.userData?.scene3dSelection) return
+        if (node.material) StudioAppearance.#paintMesh(node, style)
+        for (const child of node.children) StudioAppearance.paint(child, style)
+    }
+
+    /** Single-piece outlines are unnamed siblings of the generated board body. */
+    static #isBoardOutline(mesh) {
+        return (
+            mesh.isLineLoop &&
+            (mesh.name.startsWith('board-contour-outline-') ||
+                (!mesh.name &&
+                    mesh.parent?.children.some(
+                        (child) => child.userData?.scene3dBoardFaceMaterial
+                    )))
+        )
+    }
+
+    /** Recolor generated substrate, mask and covered copper without changing exposed metal. */
+    static #paintMesh(mesh, style) {
+        const material = mesh.material
+        if (
+            mesh.userData?.scene3dBoardFaceMaterial &&
+            Array.isArray(material)
+        ) {
+            // Separate assembly mask caps leave the bare core in slot zero.
+            const bare = Number.isInteger(
+                mesh.userData.scene3dAssemblyMaskColor
+            )
+            material[0].color.set(bare ? style.edge : style.surface)
+            material[1].color.set(style.edge)
+            // Slot two holds plated walls. Slot three is the shaded floor of mask openings.
+            material[3]?.color.set(style.edge).multiplyScalar(0.3)
+        } else if (
+            mesh.name.startsWith('board-solder-mask-') ||
+            mesh.name === 'solder-mask-taper' ||
+            mesh.name === 'drill-void-interior' ||
+            mesh.name === 'mask-covered-via'
+        ) {
+            // Drill interiors use the board surface tint and retain their vertex shading.
+            material.color.set(style.surface)
+        } else if (StudioAppearance.#isBoardOutline(mesh)) {
+            material.color.set(style.edge)
+        } else if (mesh.name.startsWith('mask-covered-copper-')) {
             // The viewer mirrors the underside relief group around its X axis.
             const copper =
                 style.back && mesh.parent?.rotation.x === Math.PI
                     ? style.back
                     : style
-            if (
-                mesh.userData?.scene3dBoardFaceMaterial &&
-                Array.isArray(material)
-            ) {
-                material[0].color.set(style.surface)
-                material[1].color.set(style.edge)
-                material[3]?.color.set(style.edge).multiplyScalar(0.3)
-            } else if (mesh.name.startsWith('board-solder-mask-')) {
-                material?.color?.set(style.surface)
-            } else if (mesh.name.startsWith('board-contour-outline-')) {
-                material?.color?.set(style.edge)
-            } else if (mesh.name === 'mask-covered-copper-fills') {
-                material.color.set(copper.fills)
-            } else if (
-                [
-                    'mask-covered-copper-tracks',
-                    'mask-covered-copper-arcs'
-                ].includes(mesh.name)
-            ) {
-                material.color.set(copper.tracks)
-            }
-        })
+            material.color.set(
+                mesh.name === 'mask-covered-copper-fills'
+                    ? copper.fills
+                    : copper.tracks
+            )
+        }
     }
 
     /** Keep each light on its original side so the runtime can swap the shadow map while orbiting. */

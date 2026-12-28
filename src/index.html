@@ -457,7 +457,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             <section class="workspace">
                 <aside class="side-panel">
                     <section
-                        class="control-group"
+                        class="control-group render-choice"
                         aria-label="Render style"
                         data-label-de="Darstellung"
                     >
@@ -466,7 +466,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                         </h2>
                         <div
                             id="renderPresetControls"
-                            class="segmented-control"
+                            class="segmented-control preset-controls"
                         >
                             <!-- prettier-ignore -->
                             <button type="button" data-render-preset="manual" aria-pressed="true" data-de="Manuell">Manual</button>
@@ -475,43 +475,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                             <!-- prettier-ignore -->
                             <button type="button" data-render-preset="altium" aria-pressed="false">Altium</button>
                         </div>
-                        <label class="palette-choice"
-                            ><svg
-                                class="icon i-color-swatch"
-                                width="20"
-                                height="20"
-                                aria-hidden="true"
-                            >
-                                <use href="#i-color-swatch" />
-                            </svg>
-                            <select
-                                id="stylePalette"
-                                aria-label="Color scheme"
-                                data-label-de="Farbschema"
-                            >
-                                <option value="default" data-de="Standard">
-                                    Default
-                                </option>
-                                <option value="copper" data-de="Kupfer">
-                                    Copper
-                                </option>
-                                <option value="jade">Jade</option>
-                                <option value="blue" data-de="Saphir">
-                                    Sapphire
-                                </option>
-                                <option value="graphite" data-de="Graphit">
-                                    Graphite
-                                </option>
-                                <option
-                                    value="custom"
-                                    disabled
-                                    data-de="Eigene Farben"
-                                >
-                                    Custom colors
-                                </option>
-                            </select></label
-                        >
                     </section>
+                    <section
+                        id="stylePalette"
+                        class="control-group palette-choice"
+                        aria-label="Color scheme"
+                        data-label-de="Farbschema"
+                    ></section>
                     <section
                         class="control-group layers"
                         aria-label="Layer styles"

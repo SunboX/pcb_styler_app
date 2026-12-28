@@ -94,26 +94,6 @@
     border-color: var(--button-orange);
     color: white;
 }
-.palette-choice {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-.palette-choice .icon {
-    position: absolute;
-    left: 0.7rem;
-    color: var(--muted);
-}
-.palette-choice select {
-    width: 100%;
-    height: 2.45rem;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    border-radius: var(--radius);
-    padding-left: 2.35rem;
-    font-size: 0.88rem;
-    font-weight: 525;
-}
 .layers {
     gap: 0.4rem;
 }

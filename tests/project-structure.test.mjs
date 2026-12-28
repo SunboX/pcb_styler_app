@@ -6,6 +6,7 @@ import { access, readFile, readdir } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import test from 'node:test'
 import { StylePresets } from '../src/ui/StylePresets.mjs'
+import { StudioControls } from '../src/ui/StudioControls.mjs'
 
 const root = new URL('../', import.meta.url)
 
@@ -277,7 +278,15 @@ test('example projects, artwork and shared color schemes are available locally',
     )
     assert.ok(await exists('src' + artwork.src))
     const schemes = buttons.filter((button) => button['data-palette'])
-    const values = tags(html, 'option').map((option) => option.value)
+    const flat = StudioControls.schemes('2d')
+    const studio = StudioControls.schemes('3d')
+    assert.equal(flat.replaceAll('data-layer-scheme', 'data-scheme'), studio)
+    assert.doesNotMatch(html, /<select\s+id="stylePalette"/)
+    const tiles = tags(flat, 'button')
+    assert.deepEqual(
+        tiles.map((tile) => tile['data-layer-scheme']),
+        schemes.map((scheme) => scheme['data-palette'])
+    )
     assert.ok(schemes.length >= 2)
     assert.equal(
         schemes.filter((button) => button['aria-pressed'] === 'true').length,
@@ -285,7 +294,12 @@ test('example projects, artwork and shared color schemes are available locally',
     )
     for (const scheme of schemes) {
         const name = scheme['data-palette']
-        assert.ok(values.includes(name))
+        const { board, traces } = StylePresets.create(name)
+        assert.ok(
+            studio.includes(
+                `--mask:${board.fillColor};--copper:${traces.borderColor}`
+            )
+        )
         assert.equal(StylePresets.identify(StylePresets.create(name)), name)
     }
 })

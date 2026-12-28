@@ -5,6 +5,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
+import {
+    PcbScene3dDrillVoidFactory,
+    PcbScene3dRuntimeBoardMeshes
+} from 'pcb-scene3d-viewer/scene3d'
 import { BoardFileLoader } from '../src/core/BoardFileLoader.mjs'
 import { AppState } from '../src/core/AppState.mjs'
 import { ProjectArchive } from '../src/core/ProjectArchive.mjs'
@@ -34,7 +38,7 @@ test('A 3D color update leaves component finishes alone and colors covered coppe
         const face = new THREE.Group()
         if (mirror) face.rotation.x = Math.PI
         scene.add(face)
-        for (const key of ['tracks', 'arcs', 'fills']) {
+        for (const key of ['tracks', 'arcs', 'text', 'fills']) {
             const mesh = new THREE.Mesh(
                 new THREE.BoxGeometry(),
                 new THREE.MeshStandardMaterial()
@@ -56,11 +60,101 @@ test('A 3D color update leaves component finishes alone and colors covered coppe
             group.children.map(
                 (mesh) => '#' + mesh.material.color.getHexString()
             ),
-            [expected.tracks, expected.tracks, expected.fills]
+            [expected.tracks, expected.tracks, expected.tracks, expected.fills]
         )
     }
     const palette = StudioAppearance.palette({ ...style, fills: style.tracks })
     assert.notEqual(palette.coveredTrackColor, palette.coveredFillColor)
+})
+
+test('Switching schemes recolors the laminate, all outlines and drill details without touching plating', () => {
+    const shape = { widthMil: 120, heightMil: 80, thicknessMil: 60 }
+    const detail = {
+        vias: [
+            {
+                x: 0,
+                y: 0,
+                diameter: 25,
+                holeDiameter: 9,
+                isTentingTop: false,
+                solderMaskExpansion: 3
+            }
+        ]
+    }
+    for (const contours of [[], [shape, { ...shape, widthMil: 220 }]]) {
+        const board = { ...shape, contours }
+        const body = PcbScene3dRuntimeBoardMeshes.buildBoardMesh(THREE, {
+            board,
+            detail
+        })
+        const outline = PcbScene3dRuntimeBoardMeshes.buildBoardOutline(THREE, {
+            board,
+            detail
+        })
+        const drills = PcbScene3dDrillVoidFactory.buildGroup(
+            THREE,
+            detail,
+            30,
+            -30,
+            undefined,
+            { enabled: true, board }
+        )
+        const scene = new THREE.Group().add(body, outline, drills)
+        const pieces = contours.length ? body.children : [body]
+        const loops = contours.length ? outline.children : [outline]
+        const plated = pieces.map((piece) => piece.material[2].color.clone())
+        for (const style of [
+            { surface: '#142738', edge: '#526680' },
+            { surface: '#0e302b', edge: '#77a690' }
+        ]) {
+            StudioAppearance.paint(scene, style)
+            const mask = new THREE.Color(style.surface)
+            const core = new THREE.Color(style.edge)
+            for (const [index, piece] of pieces.entries()) {
+                const materials = piece.material
+                assert.ok(materials[0].color.equals(mask))
+                assert.ok(materials[1].color.equals(core))
+                assert.ok(materials[2].color.equals(plated[index]))
+                assert.ok(
+                    materials[3].color.equals(core.clone().multiplyScalar(0.3))
+                )
+                assert.ok(loops[index].material.color.equals(core))
+                const taper = piece.getObjectByName('solder-mask-taper')
+                assert.ok(taper.material.color.equals(mask))
+            }
+            const interior = drills.getObjectByName('drill-void-interior')
+            assert.ok(interior.material.color.equals(mask))
+        }
+    }
+})
+
+test('Board repaint skips component subtrees and unrelated line loops', () => {
+    const scene = new THREE.Scene()
+    const via = new THREE.Mesh()
+    via.name = 'mask-covered-via'
+    const component = new THREE.Group()
+    component.userData.scene3dSelection = { sourceType: 'external-model' }
+    const part = via.clone()
+    part.material = via.material.clone()
+    const guide = new THREE.LineLoop()
+    component.add(part)
+    scene.add(via, component, guide)
+    StudioAppearance.paint(scene, StudioControls.palettes.jade)
+    assert.equal(via.material.color.getHexString(), '0e302b')
+    assert.equal(part.material.color.getHexString(), 'ffffff')
+    assert.equal(guide.material.color.getHexString(), 'ffffff')
+})
+
+test('A bare assembly substrate with a separate solder mask retains the core color', () => {
+    const body = PcbScene3dRuntimeBoardMeshes.buildBoardMesh(THREE, {
+        board: { widthMil: 100, heightMil: 80, thicknessMil: 60 },
+        boardAssemblyModel: {}
+    })
+    const style = StudioControls.palettes.blue
+    StudioAppearance.paint(body, style)
+    for (const material of body.material.slice(0, 2)) {
+        assert.equal('#' + material.color.getHexString(), style.edge)
+    }
 })
 
 test('Light edits skip material traversal while changes to either copper face trigger a repaint', () => {

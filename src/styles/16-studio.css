@@ -1,10 +1,10 @@
 /* SPDX-FileCopyrightText: 2026 André Fiedler
    SPDX-License-Identifier: AGPL-3.0-or-later */
 
-#renderPresetControls {
+.preset-controls {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-#renderPresetControls button {
+.preset-controls button {
     padding-inline: 0.32rem;
 }
 .viewport:has(.pcb-svg--kicad-preview, .pcb-svg--altium-preview) {
@@ -138,9 +138,19 @@
 .studio-panel {
     font-size: 0.875rem;
 }
-.studio-panel .control-group {
+.studio-panel .control-group,
+.side-panel :is(.render-choice, .palette-choice) {
     padding: 1.04rem 0;
     gap: 0.82rem;
+}
+.scheme-status {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+.scheme-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: inherit;
 }
 .studio-row,
 .studio-color,
@@ -214,7 +224,7 @@
 .scheme-grid button:hover {
     background: var(--surface);
 }
-.studio-presets .button-secondary[aria-pressed='true'],
+.palette-choice .button-secondary[aria-pressed='true'],
 .scheme-grid button[aria-pressed='true'] {
     border-color: var(--button-orange);
     background: var(--accent-soft);
@@ -354,7 +364,8 @@
         overscroll-behavior: auto;
         border: 0;
     }
-    .studio-panel .control-group {
+    .studio-panel .control-group,
+    .side-panel :is(.render-choice, .palette-choice) {
         gap: 0.6rem;
     }
     .view-3d .viewbar {

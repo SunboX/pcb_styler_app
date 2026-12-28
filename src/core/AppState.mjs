@@ -3,6 +3,7 @@
 
 import { BadgeStyle } from '../ui/BadgeStyle.mjs'
 import { RenderPalette } from '../ui/RenderPalette.mjs'
+import { StylePresets } from '../ui/StylePresets.mjs'
 import { ModelAssets } from './ModelAssets.mjs'
 import { StudioSettings } from './StudioSettings.mjs'
 
@@ -265,8 +266,7 @@ function normalizeSourceFormat(value) {
  * @returns {'manual' | 'kicad' | 'altium'}
  */
 export function normalizeRenderPreset(value) {
-    const preset = String(value || '').trim()
-    return preset === 'altium' || preset === 'kicad' ? preset : 'manual'
+    return StylePresets.normalizeRenderPreset(value)
 }
 
 /**

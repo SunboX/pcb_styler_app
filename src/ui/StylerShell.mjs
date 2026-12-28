@@ -195,12 +195,13 @@ export class StylerShell {
 
     /** Connect color presets, zoom and distraction-free canvas mode. */
     #editor() {
-        const palette = document.querySelector('#stylePalette')
-        palette.onchange = () => {
-            this.#state.patch({
-                renderPreset: 'manual',
-                layerStyles: StylePresets.create(palette.value)
-            })
+        for (const tile of document.querySelectorAll('[data-layer-scheme]')) {
+            tile.onclick = () => {
+                this.#state.patch({
+                    renderPreset: 'manual',
+                    layerStyles: StylePresets.create(tile.dataset.layerScheme)
+                })
+            }
         }
         const zoomIn = document.querySelector('#zoomIn')
         const zoomOut = document.querySelector('#zoomOut')
@@ -244,8 +245,18 @@ export class StylerShell {
         const serialized = JSON.stringify(snapshot.layerStyles)
         if (serialized !== this.#styles) {
             this.#styles = serialized
-            document.querySelector('#stylePalette').value =
-                StylePresets.identify(snapshot.layerStyles)
+            const current = StylePresets.identify(snapshot.layerStyles)
+            const palette = document.querySelector('#stylePalette')
+            for (const tile of palette.querySelectorAll(
+                '[data-layer-scheme]'
+            )) {
+                tile.setAttribute(
+                    'aria-pressed',
+                    String(tile.dataset.layerScheme === current)
+                )
+            }
+            palette.querySelector('.scheme-status').hidden =
+                current !== 'custom'
         }
         document.querySelector('#layerColorControls').inert =
             snapshot.renderPreset !== 'manual'

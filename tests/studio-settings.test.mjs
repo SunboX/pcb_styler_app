@@ -15,7 +15,8 @@ test('3D starts with a readable copper palette and maps the 2D zone opacity', ()
     assert.deepEqual(snapshot.studio, {
         surface: '#142738',
         tracks: '#fa6849',
-        edge: '#526680',
+        edge: '#0c1722',
+        renderPreset: 'manual',
         fills: '#2b2e3a',
         background: '',
         brightness: 100,
@@ -44,6 +45,32 @@ test('3D starts with a readable copper palette and maps the 2D zone opacity', ()
             fills: '#889199'
         }
     )
+})
+
+test('Linked schemes shade their own substrate while explicit edge and file colors survive', () => {
+    const state = new AppState()
+    const edges = new Set()
+    for (const name of ['copper', 'jade', 'blue', 'graphite']) {
+        const layerStyles = StylePresets.create(name)
+        const { studio } = state.patch({ layerStyles })
+        assert.equal(
+            studio.edge,
+            StudioSettings.substrate(layerStyles.board.fillColor)
+        )
+        edges.add(studio.edge)
+        assert.equal(StylePresets.identify(layerStyles), name)
+    }
+    assert.equal(edges.size, 4)
+    const custom = state.patch({
+        layerStyles: { edgeCuts: { borderColor: '#fab123' } }
+    })
+    assert.equal(custom.studio.edge, '#fab123')
+    const original = StudioSettings.fromAltium({
+        solderMaskTopColor: 1,
+        copperColor: 2,
+        boardCoreColor: 0x526680
+    })
+    assert.equal(original.edge, '#526680')
 })
 
 test('3D accepts only hex colors, booleans and bounded finite numbers', () => {
@@ -151,6 +178,39 @@ test('3D material, lighting and shadow overrides survive project ZIP round trips
     assert.equal(restored.studio.surface, '#004433')
     assert.deepEqual(restored.layerStyles, snapshot.layerStyles)
     assert.deepEqual([...result.boardEntry.bytes], [5, 6, 7])
+})
+
+test('Independent 3D editor profiles preserve the manual materials and survive a project ZIP', () => {
+    const state = new AppState({
+        boardSource: '(kicad_pcb)',
+        sourceFileName: 'test.kicad_pcb',
+        renderPreset: 'kicad',
+        studio: {
+            linked: false,
+            edge: '#113344',
+            surface: '#112255',
+            brightness: 123
+        }
+    })
+    const manual = state.getSnapshot().studio
+    const selected = state.patch({ studio: { renderPreset: 'altium' } })
+    assert.equal(selected.renderPreset, 'kicad')
+    assert.equal(selected.studio.renderPreset, 'altium')
+    const bytes = ProjectArchive.create(selected)
+    const restored = ProjectArchive.find([
+        { name: 'board.zip', bytes }
+    ]).settings
+    assert.deepEqual(restored.studio, selected.studio)
+    assert.equal(restored.renderPreset, 'kicad')
+    state.patch({ board: {}, ...restored })
+    assert.deepEqual(
+        state.patch({ studio: { renderPreset: 'manual' } }).studio,
+        manual
+    )
+    assert.equal(
+        StudioSettings.normalize({ renderPreset: '__proto__' }).renderPreset,
+        'manual'
+    )
 })
 
 test('old project ZIP files derive linked 3D colors without inheriting the last board', () => {

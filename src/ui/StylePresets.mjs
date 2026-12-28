@@ -12,6 +12,15 @@ const presets = {
 
 /** Named styles use the regular editable layers and project archive format. */
 export class StylePresets {
+    // Shared 2D construction line, independent of the actual substrate material.
+    static outline = '#526680'
+
+    /** Validate the editor mode for both views and restored projects. */
+    static normalizeRenderPreset(value) {
+        const preset = typeof value === 'string' ? value.trim() : ''
+        return preset === 'altium' || preset === 'kicad' ? preset : 'manual'
+    }
+
     /** Returns a new complete set of manual styles, including hidden layers. */
     static create(name) {
         const base = RenderPalette.defaultStyles()
@@ -24,7 +33,7 @@ export class StylePresets {
         })
         return RenderPalette.resolveStyles({
             board: painted(board),
-            edgeCuts: { borderColor: '#526680' },
+            edgeCuts: { borderColor: this.outline },
             pads: painted(pad),
             traces: painted(copper),
             zones: { ...painted(copper), fillOpacity: 0.1, borderWidth: 0 },

@@ -37,8 +37,10 @@ or analytics consent.
 
 1. The default **Manual** scheme shows board shape, grey pads, pad drills
    and silkscreen with routed copper, zones, vias and via drills initially
-   hidden. The editor offers the four launch schemes and editable layer
-   styles. The **KiCad** and **Altium** presets show a fixed palette for both board formats. Preserve manual colors when switching.
+   hidden. Both tabs offer the same four color tiles under **Manual**.
+   In 2D keep **Default** and indicate custom layer styles. The **KiCad**
+   and **Altium** presets show a fixed palette for both board formats.
+   Preserve manual colors when switching.
 2. Use an eye control for layer visibility. Offer fill color, opacity,
    border color and width where applicable. Keep pad and via drill controls
    separate. Reflect changes in the preview and exported images.
@@ -56,8 +58,10 @@ or analytics consent.
 1. Open the same board in 3D on demand. Retain the 2D drawing, annotations
    and zoom. Offer top, bottom and isometric views, component visibility,
    orbit, zoom and fit. Keep 2D accessible if WebGL 2 fails.
-2. Allow 3D colors to follow the 2D palette or be customized independently.
-   Offer solder mask, tracks, pours, edge and background. Where available,
+2. Offer the same **Manual**, **KiCad** and **Altium** switch in both views.
+   Share the profile while linked and restore independent selections from ZIP.
+   Offer solder mask, tracks, pours, substrate and background. Match the
+   substrate to each scheme and refresh all exposed edges. Where available,
    copy Altium material colors from the original board.
 3. Update brightness, direction, elevation, warmth, shadow strength and
    softness without resetting the camera. Allow disabling shadows.

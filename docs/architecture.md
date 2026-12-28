@@ -95,6 +95,14 @@ used by `api/app-meta.php`.
 
 The 2D profiles use the [KiCad 10 default palette](https://github.com/KiCad/kicad-source-mirror/blob/10.0/common/settings/builtin_color_themes.h) and an approximation of the [Altium PCB editor palette](https://www.altium.com/documentation/altium-designer/preferences/pcb-editor#layer-colors). Altium's 2D profile belongs to the installation. Physical 3D colors in a PcbDoc are separate values. Both fixed profiles bypass manual visibility and opacity settings, preserving those settings for the next switch back.
 
+`StudioControls` builds the same scheme tiles for both views. The 2D and 3D
+profile switches share the active `renderPreset` while linked. When unlinked,
+`studio.renderPreset` selects a separate 3D profile. Fixed profiles override
+only the displayed materials, so both faces and the last manual palette
+survive tab switches and project ZIP round trips. The common SVG outline
+of a named scheme stays in 2D. In 3D the corresponding substrate uses a
+darker tint of its mask. An explicit core color from a PcbDoc takes precedence.
+
 `StudioTabs` keeps the 2D canvas mounted and loads `BoardStudio` dynamically.
 `BoardScene` passes the existing parsed board to the format-specific scene
 preparator. `ModelAssets` resolves file references from the selection or

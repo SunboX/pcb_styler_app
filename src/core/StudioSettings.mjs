@@ -14,6 +14,7 @@ const limits = {
 }
 
 const defaults = {
+    renderPreset: 'manual',
     background: '',
     brightness: 100,
     angle: 123,
@@ -31,13 +32,23 @@ export class StudioSettings {
     static #copper = StudioSettings.fromLayers(StylePresets.create('copper'))
     static #standard = StudioSettings.fromLayers()
 
+    /** A cut edge follows the mask hue, with darker sides like the ECAD Forge preview. */
+    static substrate(surface) {
+        return surface.replace(/[0-9a-f]{2}/gi, (channel) =>
+            Math.round(parseInt(channel, 16) * 0.6)
+                .toString(16)
+                .padStart(2, '0')
+        )
+    }
+
     /**
      * Converts 2D layer colors to opaque board materials. Zones are painted
      * over the solder mask using the same opacity as the SVG.
      * @param {Record<string, object>} [layerStyles]
+     * @param {string} [core] Authored material or fixed editor color, even when it matches the SVG outline.
      * @returns {{surface: string, tracks: string, fills: string, edge: string}}
      */
-    static fromLayers(layerStyles) {
+    static fromLayers(layerStyles, core) {
         const { board, traces, zones, edgeCuts } =
             RenderPalette.resolveStyles(layerStyles)
         const surface = board.fillColor
@@ -52,7 +63,11 @@ export class StudioSettings {
             surface,
             tracks: traces.borderColor,
             fills,
-            edge: edgeCuts.borderColor
+            edge:
+                core ??
+                (edgeCuts.borderColor === StylePresets.outline
+                    ? StudioSettings.substrate(surface)
+                    : edgeCuts.borderColor)
         }
     }
 
@@ -75,23 +90,27 @@ export class StudioSettings {
             return null
         const hex = (value) => '#' + value.toString(16).padStart(6, '0')
         // Most of a pour is covered by lacquer. Tint it without changing bare metal.
-        return StudioSettings.fromLayers({
-            board: { fillColor: hex(mask) },
-            traces: { borderColor: hex(copperColor) },
-            zones: { fillColor: hex(copperColor), fillOpacity: 0.1 },
-            edgeCuts: { borderColor: hex(boardCoreColor) }
-        })
+        return StudioSettings.fromLayers(
+            {
+                board: { fillColor: hex(mask) },
+                traces: { borderColor: hex(copperColor) },
+                zones: { fillColor: hex(copperColor), fillOpacity: 0.1 }
+            },
+            hex(boardCoreColor)
+        )
     }
 
     /** Derive the solder mask and copper colors from a fixed editor profile. */
     static fromTheme(theme, side) {
         const copper = side === 'back' ? theme.backCopper : theme.frontCopper
-        return StudioSettings.fromLayers({
-            board: { fillColor: theme.background },
-            traces: { borderColor: copper },
-            zones: { fillColor: copper, fillOpacity: theme.zoneOpacity },
-            edgeCuts: { borderColor: theme.edge }
-        })
+        return StudioSettings.fromLayers(
+            {
+                board: { fillColor: theme.background },
+                traces: { borderColor: copper },
+                zones: { fillColor: copper, fillOpacity: theme.zoneOpacity }
+            },
+            theme.edge
+        )
     }
 
     /**
@@ -126,6 +145,10 @@ export class StudioSettings {
         const result = { ...defaults, ...StudioSettings.#copper }
         for (const patch of [base, input]) {
             if (!patch || typeof patch !== 'object') continue
+            if ('renderPreset' in patch)
+                result.renderPreset = StylePresets.normalizeRenderPreset(
+                    patch.renderPreset
+                )
             for (const key of [
                 'surface',
                 'tracks',
@@ -147,6 +170,8 @@ export class StudioSettings {
                     // A color-only patch can be issued without a link toggle.
                     // An explicit linked value below always takes precedence.
                     result.linked = false
+                    if (!('renderPreset' in patch))
+                        result.renderPreset = 'manual'
                 }
                 result[key] = color
             }
