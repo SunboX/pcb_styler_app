@@ -28,6 +28,8 @@ const german = {
         'In den KiCad-Daten wurde keine Platine gefunden.',
     'KiCad loader does not support named entries.':
         'Die KiCad-Dateien konnten nicht gelesen werden.',
+    'Project ZIP exceeds 256 MiB or 10,000 files.':
+        'Das Projektarchiv überschreitet entpackt 256 MiB oder 10.000 Dateien.',
     'invalid zip data': 'Das ZIP-Archiv ist ungültig.',
     'No highlighted components': 'Keine Bauteile markiert',
     'Hover a component to inspect it.':

@@ -33,13 +33,121 @@ test('AltiumPcbSvgRenderer applies the KiCad preview render preset', () => {
     assert.doesNotMatch(kicad, /class="pcb-render-background"/u)
     assert.match(
         kicad,
-        /class="board-outline(?: [^"]*)?"[^>]*data-element-key="pcb-board-outline"[^>]*fill="#df8060"/u
+        /class="board-outline(?: [^"]*)?"[^>]*data-element-key="pcb-board-outline"[^>]*fill="#001023"/u
     )
-    assert.match(kicad, /class="[^"]*pcb-track[^"]*"[^>]*stroke="#fff0a2"/u)
-    assert.match(kicad, /class="[^"]*pcb-fill[^"]*"[^>]*fill="#df8060"/u)
-    assert.match(kicad, /class="pcb-via__pad"[^>]*fill="#f2c843"/u)
-    assert.match(kicad, /class="pcb-pad__ring"[^>]*fill="#fff0a2"/u)
-    assert.match(kicad, /class="pcb-pad__hole"[^>]*fill="#061326"/u)
+    assert.match(kicad, /class="[^"]*pcb-track[^"]*"[^>]*stroke="#c83434"/u)
+    assert.match(kicad, /class="[^"]*pcb-fill[^"]*"[^>]*fill="#c83434"/u)
+    assert.match(kicad, /class="pcb-via__pad"[^>]*fill="#c83434"/u)
+    assert.match(kicad, /class="pcb-pad__ring"[^>]*fill="#c83434"/u)
+    assert.match(kicad, /class="pcb-pad__hole"[^>]*fill="#001023"/u)
+})
+
+test('Altium preset shows native signal, overlay and multilayer colors on both sides', () => {
+    const board = createTwoSidedAltiumBoard()
+    for (const side of ['front', 'back']) {
+        const svg = AltiumPcbSvgRenderer.render(board, {
+            side,
+            renderPreset: 'altium',
+            layerStyles: {
+                traces: { visible: false },
+                pads: { visible: false },
+                silkscreen: { borderWidth: 3 }
+            }
+        })
+        assert.match(svg, /pcb-svg--altium-preview/u)
+        assert.match(svg, /class="board-outline [^"]*"[^>]*fill="#000000"/u)
+        assert.match(
+            svg,
+            /class="pcb-track [^"]+"[^>]*data-layer-id="1"[^>]*stroke="#ff0000"/u
+        )
+        assert.match(
+            svg,
+            /class="pcb-track [^"]+"[^>]*data-layer-id="32"[^>]*stroke="#0000ff"/u
+        )
+        const rings = [
+            ...svg.matchAll(/class="pcb-pad__ring"[^>]*fill="([^"]+)"/gu)
+        ]
+        assert.deepEqual(
+            rings.map((ring) => ring[1]).sort(),
+            [side === 'front' ? '#ff0000' : '#0000ff', '#c0c0c0'].sort()
+        )
+        assert.match(svg, /class="pcb-via__pad"[^>]*fill="#c0c0c0"/u)
+        assert.match(svg, /class="pcb-pad__hole"[^>]*fill="#00908c"/u)
+        assert.match(svg, /class="pcb-via__hole"[^>]*fill="#816100"/u)
+        assert.equal(
+            svg.match(/class="pcb-footprint-track"[^>]*stroke="([^"]+)"/u)?.[1],
+            side === 'front' ? '#ffff00' : '#808000'
+        )
+        assert.match(
+            svg,
+            /class="pcb-pad-layers" clip-path="url\(#pcb-board-clip\)"/u
+        )
+        assert.ok(
+            svg.indexOf('class="pcb-pad__hole"') >
+                svg.indexOf('class="pcb-footprints"')
+        )
+    }
+})
+
+test('Altium copper keeps its real colors after mirroring and ignores manual alpha and widths', () => {
+    const board = createTwoSidedAltiumBoard()
+    for (const side of ['front', 'back']) {
+        const options = { side, renderPreset: 'kicad' }
+        const svg = AltiumPcbSvgRenderer.render(board, options)
+        const custom = AltiumPcbSvgRenderer.render(board, {
+            ...options,
+            layerStyles: {
+                board: { visible: false, fillOpacity: 0.1 },
+                pads: { fillOpacity: 0.25, borderWidth: 0.9 },
+                traces: { visible: false, borderWidth: 2 },
+                zones: { fillOpacity: 0 }
+            }
+        })
+        assert.equal(custom, svg)
+        assert.match(
+            svg,
+            /class="pcb-track [^"]+"[^>]*data-layer-id="1"[^>]*stroke="#c83434"/u
+        )
+        assert.match(
+            svg,
+            /class="pcb-track [^"]+"[^>]*data-layer-id="32"[^>]*stroke="#4d7fc4"/u
+        )
+        assert.match(
+            svg,
+            /class="board-outline board-outline--stroke [^"]+"[^>]*stroke="#d0d2cd"/u
+        )
+        assert.match(svg, /class="pcb-via__hole"[^>]*fill="#e3b72e"/u)
+        const copper = side === 'front' ? '#c83434' : '#4d7fc4'
+        for (const pad of svg.matchAll(
+            /class="pcb-pad__ring"[^>]*fill="([^"]+)"/gu
+        )) {
+            assert.equal(pad[1], copper)
+        }
+    }
+})
+
+test('A bottom-only Altium track keeps its layer color even if classified as surface', () => {
+    const board = createAltiumBoard()
+    Object.assign(board.pcb.tracks[0], { layerId: 32, layerCode: 32 })
+    board.pcb.fills.push({ ...board.pcb.fills[0], layerId: 2, layerCode: 2 })
+    for (const side of ['front', 'back']) {
+        const svg = AltiumPcbSvgRenderer.render(board, {
+            side,
+            renderPreset: 'kicad'
+        })
+        assert.match(
+            svg,
+            /class="pcb-track pcb-track--surface"[^>]+stroke="#4d7fc4"/u
+        )
+        assert.match(
+            svg,
+            /class="pcb-fill [^"]+"[^>]+data-layer-id="1"[^>]+fill="#c83434"/u
+        )
+        assert.match(
+            svg,
+            /class="pcb-fill [^"]+"[^>]+data-layer-id="2"[^>]+fill="#7fc87f"/u
+        )
+    }
 })
 
 test('Altium assembly excludes auxiliary layers and keeps the selected silkscreen independent of routed copper', () => {
@@ -77,7 +185,7 @@ test('Altium assembly excludes auxiliary layers and keeps the selected silkscree
     assert.doesNotMatch(front, /data-layer-id="34"/u)
     assert.match(
         back,
-        /class="pcb-footprint-track"[^>]*data-layer-id="34"[^>]*stroke="#f26b6b"/u
+        /class="pcb-footprint-track"[^>]*data-layer-id="34"[^>]*stroke="#e8b2a7"/u
     )
     assert.doesNotMatch(back, /data-layer-id="33"/u)
     assert.match(hidden, /class="pcb-footprint-track"[^>]*display="none"/u)

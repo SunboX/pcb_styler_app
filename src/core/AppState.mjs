@@ -3,34 +3,39 @@
 
 import { BadgeStyle } from '../ui/BadgeStyle.mjs'
 import { RenderPalette } from '../ui/RenderPalette.mjs'
+import { ModelAssets } from './ModelAssets.mjs'
+import { StudioSettings } from './StudioSettings.mjs'
 
 /**
  * State container for the PCB styler workspace.
  */
 export class AppState {
-    /** @type {{ board: object | null, sourceFileName: string, boardSource: string, sourceBytes: Uint8Array | null, sourceFormat: '' | 'kicad' | 'altium', side: 'front' | 'back', renderPreset: 'manual' | 'kicad', status: string, layerStyles: Record<string, object>, highlightedFootprints: string[], hoveredFootprintId: string, highlightColor: string, badges: object[], badgeStyle: object }} */
+    /** @type {{ board: object | null, sourceFileName: string, boardSource: string, sourceBytes: Uint8Array | null, modelAssets: readonly { name: string, bytes: Uint8Array }[], sourceFormat: '' | 'kicad' | 'altium', side: 'front' | 'back', renderPreset: 'manual' | 'kicad' | 'altium', status: string, layerStyles: Record<string, object>, highlightedFootprints: string[], hoveredFootprintId: string, highlightColor: string, badges: object[], badgeStyle: object, studio: Readonly<object> }} */
     #state
 
-    /** @type {Set<(snapshot: object) => void>} */
+    /** @type {Set<(snapshot: object, changedKeys: string[]) => void>} */
     #listeners
 
     /**
-     * @param {{ board?: object | null, sourceFileName?: string, boardSource?: string, sourceBytes?: Uint8Array | ArrayBuffer | null, sourceFormat?: string, side?: 'front' | 'back', renderPreset?: string, status?: string, layerStyles?: Record<string, object>, colors?: Record<string, string>, highlightedFootprints?: unknown[], hoveredFootprintId?: unknown, highlightColor?: unknown, badges?: unknown[], badgeStyle?: unknown }} [initial]
+     * @param {{ board?: object | null, sourceFileName?: string, boardSource?: string, sourceBytes?: Uint8Array | ArrayBuffer | null, modelAssets?: object[], sourceFormat?: string, side?: 'front' | 'back', renderPreset?: string, status?: string, layerStyles?: Record<string, object>, colors?: Record<string, string>, highlightedFootprints?: unknown[], hoveredFootprintId?: unknown, highlightColor?: unknown, badges?: unknown[], badgeStyle?: unknown, studio?: unknown }} [initial]
      */
     constructor(initial = {}) {
+        const layerStyles = RenderPalette.resolveStyles(
+            initial.layerStyles,
+            initial.colors
+        )
         this.#state = {
             board: initial.board || null,
             sourceFileName: String(initial.sourceFileName || ''),
             boardSource: String(initial.boardSource || ''),
             sourceBytes: normalizeSourceBytes(initial.sourceBytes),
+            modelAssets: ModelAssets.freeze(initial.modelAssets),
             sourceFormat: normalizeSourceFormat(initial.sourceFormat),
             side: initial.side === 'back' ? 'back' : 'front',
             renderPreset: normalizeRenderPreset(initial.renderPreset),
             status: String(initial.status || 'Ready.'),
-            layerStyles: RenderPalette.resolveStyles(
-                initial.layerStyles,
-                initial.colors
-            ),
+            layerStyles,
+            studio: StudioSettings.forBoard(layerStyles, initial.studio),
             highlightedFootprints: normalizeFootprintIds(
                 initial.highlightedFootprints
             ),
@@ -49,12 +54,20 @@ export class AppState {
 
     /**
      * Returns a readonly snapshot.
-     * @returns {{ board: object | null, sourceFileName: string, boardSource: string, sourceBytes: Uint8Array | null, sourceFormat: '' | 'kicad' | 'altium', side: 'front' | 'back', renderPreset: 'manual' | 'kicad', status: string, layerStyles: Record<string, object>, highlightedFootprints: readonly string[], hoveredFootprintId: string, highlightColor: string, badges: readonly object[], badgeStyle: object }}
+     * @returns {{ board: object | null, sourceFileName: string, boardSource: string, sourceBytes: Uint8Array | null, modelAssets: readonly { name: string, bytes: Uint8Array }[], sourceFormat: '' | 'kicad' | 'altium', side: 'front' | 'back', renderPreset: 'manual' | 'kicad' | 'altium', status: string, layerStyles: Record<string, object>, highlightedFootprints: readonly string[], hoveredFootprintId: string, highlightColor: string, badges: readonly object[], badgeStyle: object, studio: Readonly<object> }}
      */
     getSnapshot() {
+        // Sliders may emit many snapshots per second. Copy the potentially
+        // large file only if a reader actually asks for its source bytes.
+        const source = this.#state.sourceBytes
+        let copy
         return Object.freeze({
             ...this.#state,
-            sourceBytes: copySourceBytes(this.#state.sourceBytes),
+            /** @returns {Uint8Array | null} This snapshot's private source. */
+            get sourceBytes() {
+                if (!source) return null
+                return (copy ??= new Uint8Array(source))
+            },
             layerStyles: freezeStyles(this.#state.layerStyles),
             highlightedFootprints: Object.freeze([
                 ...this.#state.highlightedFootprints
@@ -68,7 +81,7 @@ export class AppState {
 
     /**
      * Sets one state field and notifies listeners.
-     * @param {'board' | 'sourceFileName' | 'boardSource' | 'sourceBytes' | 'sourceFormat' | 'side' | 'renderPreset' | 'status' | 'layerStyles' | 'colors' | 'highlightedFootprints' | 'hoveredFootprintId' | 'highlightColor' | 'badges' | 'badgeStyle'} key
+     * @param {'board' | 'sourceFileName' | 'boardSource' | 'sourceBytes' | 'modelAssets' | 'sourceFormat' | 'side' | 'renderPreset' | 'status' | 'layerStyles' | 'colors' | 'highlightedFootprints' | 'hoveredFootprintId' | 'highlightColor' | 'badges' | 'badgeStyle' | 'studio'} key
      * @param {object | string | null | Uint8Array | ArrayBuffer | Record<string, string> | unknown[]} value
      * @returns {object}
      */
@@ -78,7 +91,7 @@ export class AppState {
 
     /**
      * Applies multiple state fields.
-     * @param {{ board?: object | null, sourceFileName?: string, boardSource?: string, sourceBytes?: Uint8Array | ArrayBuffer | null, sourceFormat?: string, side?: 'front' | 'back', renderPreset?: string, status?: string, layerStyles?: Record<string, object>, colors?: Record<string, string>, highlightedFootprints?: unknown[], hoveredFootprintId?: unknown, highlightColor?: unknown, badges?: unknown[], badgeStyle?: unknown }} patch
+     * @param {{ board?: object | null, sourceFileName?: string, boardSource?: string, sourceBytes?: Uint8Array | ArrayBuffer | null, modelAssets?: object[], sourceFormat?: string, side?: 'front' | 'back', renderPreset?: string, status?: string, layerStyles?: Record<string, object>, colors?: Record<string, string>, highlightedFootprints?: unknown[], hoveredFootprintId?: unknown, highlightColor?: unknown, badges?: unknown[], badgeStyle?: unknown, studio?: unknown }} patch
      * @returns {object}
      */
     patch(patch) {
@@ -99,6 +112,9 @@ export class AppState {
         }
         if ('sourceBytes' in patch) {
             this.#state.sourceBytes = normalizeSourceBytes(patch.sourceBytes)
+        }
+        if ('board' in patch || 'modelAssets' in patch) {
+            this.#state.modelAssets = ModelAssets.freeze(patch.modelAssets)
         }
         if ('sourceFormat' in patch) {
             this.#state.sourceFormat = normalizeSourceFormat(patch.sourceFormat)
@@ -121,6 +137,30 @@ export class AppState {
                 this.#state.layerStyles,
                 RenderPalette.stylesFromColors(patch.colors)
             )
+        }
+        if ('board' in patch) {
+            this.#state.studio = StudioSettings.forBoard(
+                this.#state.layerStyles,
+                patch.studio
+            )
+        } else {
+            if ('studio' in patch) {
+                this.#state.studio = StudioSettings.normalize(
+                    patch.studio,
+                    this.#state.studio
+                )
+            }
+            if (
+                this.#state.studio.linked &&
+                ('layerStyles' in patch ||
+                    'colors' in patch ||
+                    patch.studio?.linked === true)
+            ) {
+                this.#state.studio = StudioSettings.forBoard(
+                    this.#state.layerStyles,
+                    this.#state.studio
+                )
+            }
         }
         if ('highlightedFootprints' in patch) {
             this.#state.highlightedFootprints = normalizeFootprintIds(
@@ -148,19 +188,19 @@ export class AppState {
             )
         }
 
-        return this.#emit()
+        return this.#emit(Object.keys(patch))
     }
 
     /**
      * Subscribes to state changes.
-     * @param {(snapshot: object) => void} callback
+     * @param {(snapshot: object, changedKeys: string[]) => void} callback
      * @returns {() => void}
      */
     subscribe(callback) {
         if (typeof callback !== 'function') return () => {}
 
         this.#listeners.add(callback)
-        callback(this.getSnapshot())
+        callback(this.getSnapshot(), [])
 
         return () => {
             this.#listeners.delete(callback)
@@ -169,11 +209,12 @@ export class AppState {
 
     /**
      * Emits a fresh state snapshot to all listeners.
+     * @param {string[]} changedKeys Keys supplied in the originating patch.
      * @returns {object}
      */
-    #emit() {
+    #emit(changedKeys) {
         const snapshot = this.getSnapshot()
-        this.#listeners.forEach((listener) => listener(snapshot))
+        this.#listeners.forEach((listener) => listener(snapshot, changedKeys))
         return snapshot
     }
 }
@@ -206,15 +247,6 @@ function normalizeSourceBytes(value) {
 }
 
 /**
- * Copies source bytes for snapshots.
- * @param {Uint8Array | null} value
- * @returns {Uint8Array | null}
- */
-function copySourceBytes(value) {
-    return value ? new Uint8Array(value) : null
-}
-
-/**
  * Normalizes the source format marker.
  * @param {unknown} value
  * @returns {'' | 'kicad' | 'altium'}
@@ -230,10 +262,11 @@ function normalizeSourceFormat(value) {
 /**
  * Normalizes the render style preset.
  * @param {unknown} value
- * @returns {'manual' | 'kicad'}
+ * @returns {'manual' | 'kicad' | 'altium'}
  */
-function normalizeRenderPreset(value) {
-    return String(value || '').trim() === 'kicad' ? 'kicad' : 'manual'
+export function normalizeRenderPreset(value) {
+    const preset = String(value || '').trim()
+    return preset === 'altium' || preset === 'kicad' ? preset : 'manual'
 }
 
 /**

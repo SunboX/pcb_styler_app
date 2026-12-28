@@ -4,4 +4,7 @@
 - NodeMCU ESP12 is from [NodeMCU DevKit](https://github.com/nodemcu/nodemcu-devkit). See LICENSE-MIT.txt.
 - The inline [Tabler Icons](https://tabler.io/icons) subset is from @tabler/icons 3.62.0. See Tabler-MIT.txt.
 
-The demo boards are supplied for visualization only. No accompanying 3D models are required by PCB Styler.
+The ten original, simplified VRML component models in `models.zip` were created
+for ECAD Forge from package dimensions and pad positions. They illustrate the
+RP2040 assembly and are unsuitable for mechanical clearance checks. R1 is
+marked DNF in the design. The NodeMCU board includes its own STEP models.

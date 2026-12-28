@@ -114,7 +114,10 @@ ${sections}</main>
 ${nav}
 <a href="/?privacy=analytics"><span data-legal-copy lang="de">Analyse-Einstellungen</span><span data-legal-copy lang="en">Analytics settings</span></a>
 <a href="/"><span data-legal-copy lang="de">Zurück zu PCB Styler</span><span data-legal-copy lang="en">Back to PCB Styler</span></a>
-</nav></footer>
+</nav>
+<p><span data-legal-copy lang="de">In Deutschland entwickelt und gehostet</span><span data-legal-copy lang="en">Built and hosted in Germany</span>
+<svg class="germany-flag" style="vertical-align: middle" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path stroke="none" fill="#14171d" d="M2 10V8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v2Z"/><path stroke="none" fill="#d00" d="M2 10h20v4H2Z"/><path stroke="none" fill="#ffce00" d="M2 14h20v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></svg></p>
+</footer>
 <script type="module" src="/legal/main.mjs"></script>
 </body></html>`
     }

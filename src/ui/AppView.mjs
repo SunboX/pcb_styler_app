@@ -501,7 +501,7 @@ export class AppView {
      * @returns {void}
      */
     #renderRenderPreset(preset) {
-        const resolved = preset === 'kicad' ? 'kicad' : 'manual'
+        const resolved = preset || 'manual'
         this.#renderPresetControlsNode
             ?.querySelectorAll('[data-render-preset]')
             .forEach((button) => {

@@ -99,10 +99,10 @@ test('KicadPcbSvgRenderer applies KiCad preview styling from layer metadata', ()
 
     assert.match(svg, /class="pcb-svg pcb-svg--kicad-preview"/)
     assert.doesNotMatch(svg, /class="pcb-render-background"/)
-    assert.match(svg, /class="pcb-board"[^>]+fill="#df8060"/)
+    assert.match(svg, /class="pcb-board"[^>]+fill="#001023"/)
     assert.match(
         svg,
-        /class="pcb-segment"(?=[^>]+data-layer="F\.Cu")(?=[^>]+stroke="#fff0a2")/
+        /class="pcb-segment"(?=[^>]+data-layer="F\.Cu")(?=[^>]+stroke="#c83434")/
     )
     assert.doesNotMatch(
         svg,
@@ -110,18 +110,137 @@ test('KicadPcbSvgRenderer applies KiCad preview styling from layer metadata', ()
     )
     assert.match(
         svg,
-        /class="pcb-zone"(?=[^>]+data-layer="F\.Cu")(?=[^>]+fill="#df8060")/
+        /class="pcb-zone"(?=[^>]+data-layer="F\.Cu")(?=[^>]+fill="#c83434")/
     )
     assert.match(
         svg,
-        /class="pcb-pad"(?=[^>]+data-pad-layers="F\.Cu F\.Mask F\.Paste")(?=[^>]+fill="#fff0a2")(?=[^>]+stroke="#d43b3c")/
+        /class="pcb-pad"(?=[^>]+data-pad-layers="F\.Cu F\.Mask F\.Paste")(?=[^>]+fill="#c83434")(?=[^>]+stroke="#c83434")/
     )
     assert.match(
         svg,
-        /class="pcb-via"(?=[^>]+data-layer="F\.Cu")(?=[^>]+fill="#f2c843")(?=[^>]+stroke="#d43b3c")/
+        /class="pcb-via"(?=[^>]+data-layer="F\.Cu")(?=[^>]+fill="#c83434")(?=[^>]+stroke="#c83434")/
     )
-    assert.match(svg, /class="pcb-via-drill"[^>]+fill="#061326"/)
-    assert.match(svg, /class="pcb-label"[^>]+stroke="#f26b6b"/)
+    assert.match(svg, /class="pcb-via-drill"[^>]+fill="#e3b72e"/)
+    assert.match(svg, /class="pcb-label"[^>]+stroke="#f2eda1"/)
+})
+
+test('Altium palette on a native KiCad board distinguishes SMD pads, holes and vias', () => {
+    const board = createBoard()
+    board.drawings[0].material = 'copper'
+    board.drawings.push({ ...board.drawings[0], side: 'back', layer: 'B.Cu' })
+    board.drawings.push({ ...board.drawings[3], layer: 'F.Mask' })
+    board.pads[0].layers = ['*.Cu', '*.Mask']
+    board.pads[0].side = 'both'
+    board.texts.push({ ...board.texts[0], side: 'back', layer: 'B.SilkS' })
+    for (const side of ['front', 'back']) {
+        const svg = KicadPcbSvgRenderer.render(board, {
+            side,
+            renderPreset: 'altium'
+        })
+        assert.match(svg, /pcb-svg--altium-preview/u)
+        assert.match(svg, /class="pcb-board"[^>]+fill="#000000"/u)
+        const tracks = [
+            ...svg.matchAll(/class="pcb-segment"[^>]*stroke="([^"]+)"/gu)
+        ]
+        const front = side === 'front'
+        assert.deepEqual(
+            tracks.map((track) => track[1]),
+            front ? ['#0000ff', '#ff0000'] : ['#ff0000', '#0000ff']
+        )
+        assert.match(
+            svg,
+            /class="pcb-pad"[^>]*data-pad-type="thru_hole"[^>]*fill="#c0c0c0"/u
+        )
+        assert.match(svg, /class="pcb-pad-drill"[^>]*fill="#00908c"/u)
+        assert.equal(
+            svg.match(/class="pcb-label"[^>]*stroke="([^"]+)"/u)?.[1],
+            front ? '#ffff00' : '#808000'
+        )
+        if (front) {
+            assert.match(
+                svg,
+                /class="pcb-zone"[^>]*fill="#ff0000"[^>]*fill-opacity="1"/u
+            )
+            assert.match(svg, /data-layer="F\.Mask"[^>]*stroke="#800080"/u)
+            assert.match(
+                svg,
+                /class="pcb-pad"[^>]*data-pad-type="smd"[^>]*fill="#ff0000"/u
+            )
+            assert.match(svg, /class="pcb-via"[^>]*fill="#c0c0c0"/u)
+            assert.match(svg, /class="pcb-via-drill"[^>]*fill="#816100"/u)
+        }
+    }
+})
+
+test('KiCad preview starts from toolkit geometry with independent opacity, drill and mask colors', () => {
+    const board = createBoard()
+    const options = { renderPreset: 'kicad' }
+    board.drawings.push({ ...board.drawings[3], layer: 'F.Mask' })
+    board.drawings.push({ ...board.drawings[0], side: 'both', layer: 'In2.Cu' })
+    board.pads.push({ ...board.pads[0], type: 'np_thru_hole' })
+    const svg = KicadPcbSvgRenderer.render(board, options)
+    assert.equal(
+        KicadPcbSvgRenderer.render(board, {
+            ...options,
+            layerStyles: {
+                board: { fillOpacity: 0, visible: false },
+                pads: { borderWidth: 1.7, fillOpacity: 0.1 },
+                zones: { fillOpacity: 0, borderWidth: 2 },
+                traces: { borderColor: '#ff00ff', borderWidth: 5 },
+                silkscreen: { visible: false }
+            }
+        }),
+        svg
+    )
+    assert.match(svg, /class="pcb-zone"[^>]*fill-opacity="0\.6"/u)
+    assert.match(svg, /data-layer="In2\.Cu"[^>]*stroke="#ce7d2c"/u)
+    assert.match(svg, /class="pcb-segment"[^>]*stroke-width="0\.2"/u)
+    assert.match(
+        svg,
+        /class="pcb-pad-drill"[^>]*fill="#001023"[^>]*stroke="#e3b72e"/u
+    )
+    assert.match(
+        svg,
+        /class="pcb-pad-drill"[^>]*data-pad-type="np_thru_hole"[^>]*fill="#1ac4d2"/u
+    )
+    assert.match(
+        svg,
+        /data-layer="F\.Mask"[^>]*stroke="#d864ff"[^>]*opacity="0\.4"/u
+    )
+    assert.match(svg, /class="pcb-component-hit-area"[^>]*fill-opacity="0"/u)
+})
+
+test('KiCad preview paints opposite copper below the active side and mirrors the silk and shared pads', () => {
+    const board = createBoard()
+    board.drawings[0].material = 'copper'
+    board.drawings.push({ ...board.drawings[0], side: 'back', layer: 'B.Cu' })
+    board.pads[0].layers = ['*.Cu', '*.Mask']
+    board.pads[0].side = 'both'
+    board.texts.push({ ...board.texts[0], side: 'back', layer: 'B.SilkS' })
+    for (const side of ['front', 'back']) {
+        const svg = KicadPcbSvgRenderer.render(board, {
+            side,
+            renderPreset: 'kicad'
+        })
+        const front = side === 'front'
+        const tracks = [
+            ...svg.matchAll(/class="pcb-segment"[^>]*stroke="([^"]+)"/gu)
+        ].map((match) => match[1])
+        assert.deepEqual(
+            tracks,
+            front ? ['#4d7fc4', '#c83434'] : ['#c83434', '#4d7fc4']
+        )
+        const sharedPad = svg.match(
+            /class="pcb-pad"[^>]*data-pad-layers="\*\.Cu [^"]+"[^>]*fill="([^"]+)"/u
+        )
+        assert.equal(sharedPad?.[1], tracks[1])
+        assert.equal(
+            svg.match(/class="pcb-label"[^>]*stroke="([^"]+)"/u)?.[1],
+            front ? '#f2eda1' : '#e8b2a7'
+        )
+        const manual = KicadPcbSvgRenderer.render(board, { side })
+        assert.equal(manual.match(/class="pcb-segment"/gu)?.length, 1)
+    }
 })
 
 test('KicadPcbSvgRenderer decorates toolkit SVG output', () => {

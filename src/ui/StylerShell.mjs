@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { BoardFileLoader } from '../core/BoardFileLoader.mjs'
+import { StudioTabs } from './StudioTabs.mjs'
 import { StylePresets } from './StylePresets.mjs'
 
 /** Screen controls shared by the start page and editor. */
@@ -24,7 +26,6 @@ export class StylerShell {
         const root = document.documentElement
         const locale = document.querySelector('#locale')
         const theme = document.querySelector('#themeSwitch')
-        this.#language(root.lang)
         theme.setAttribute(
             'aria-pressed',
             String(root.dataset.theme === 'dark')
@@ -38,6 +39,8 @@ export class StylerShell {
             )
             this.#remember('theme', root.dataset.theme)
         }
+        new StudioTabs(this.#state)
+        this.#language(root.lang)
         locale.onchange = () => {
             this.#language(locale.value)
             this.#remember('locale', locale.value)
@@ -135,32 +138,51 @@ export class StylerShell {
         const boards = list.filter((file) =>
             /\.(kicad_pcb|pcbdoc)$/i.test(file.name)
         )
-        const candidates = boards.length
-            ? boards
-            : list.filter((file) => /\.zip$/i.test(file.name))
-        if (candidates.length)
-            return this.#controller.openFiles(candidates.slice(0, 1))
+        const board =
+            boards[0] ||
+            list.find(
+                (file) =>
+                    /\.zip$/i.test(file.name) &&
+                    !/^models\.zip$/i.test(file.name)
+            )
+        if (board) {
+            const companions = list.filter(
+                (file) =>
+                    BoardFileLoader.isModelFile(file.name) ||
+                    /^models\.zip$/i.test(file.name)
+            )
+            return this.#controller.openFiles([board, ...companions])
+        }
         this.#state.setValue(
             'status',
             'No supported PCB file found. Open a KiCad .kicad_pcb file, an Altium .PcbDoc file, or a project ZIP.'
         )
     }
 
-    /** Explicit sample clicks load just one same-origin board. */
+    /** Load the matching local package archive for the RP2040 example. */
     async #example(name) {
         this.#fetching?.abort()
         const request = new AbortController()
         this.#fetching = request
         this.#state.setValue('status', 'Loading PCB board...')
         try {
-            const response = await fetch('/demo/' + encodeURIComponent(name), {
-                signal: request.signal
-            })
-            if (!response.ok) throw new Error('Sample unavailable')
-            const board = new File([await response.blob()], name)
+            const names = [name]
+            if (name === 'RP2040_minimal.kicad_pcb') names.push('models.zip')
+            const files = await Promise.all(
+                names.map(async (fileName) => {
+                    const response = await fetch(
+                        '/demo/' + encodeURIComponent(fileName),
+                        {
+                            signal: request.signal
+                        }
+                    )
+                    if (!response.ok) throw new Error('Sample unavailable')
+                    return new File([await response.blob()], fileName)
+                })
+            )
             if (!request.signal.aborted) {
                 await this.#controller.openFiles(
-                    [board],
+                    files,
                     StylePresets.create(this.#palette)
                 )
             }
@@ -229,6 +251,6 @@ export class StylerShell {
                 StylePresets.identify(snapshot.layerStyles)
         }
         document.querySelector('#layerColorControls').inert =
-            snapshot.renderPreset === 'kicad'
+            snapshot.renderPreset !== 'manual'
     }
 }

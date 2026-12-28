@@ -71,6 +71,23 @@ test('local asset server serves versioned browser module graph', async (t) => {
     const worker = await fetch(baseUrl + '/render-worker.mjs?v=' + pkg.version)
     assert.equal(worker.status, 200)
     assert.match(await worker.text(), /postMessage/u)
+    const assembly = await fetch(
+        baseUrl + '/assembly-worker.mjs?v=' + pkg.version
+    )
+    assert.equal(assembly.status, 200)
+    assert.match(await assembly.text(), /postMessage/u)
+    for (const name of [
+        'three',
+        'PcbScene3dGeometryWorker',
+        'import-worker',
+        'mesh-worker'
+    ]) {
+        const module = await fetch(baseUrl + '/chunks/' + name + '.mjs')
+        assert.equal(module.status, 200, name)
+        assert.match(module.headers.get('content-type'), /javascript/u)
+        assert.match(module.headers.get('cache-control'), /no-store/u)
+        assert.ok((await module.text()).length > 0)
+    }
     const privacy = await fetch(baseUrl + '/privacy.html')
     assert.ok(
         (await privacy.text()).includes('/legal/main.mjs?v=' + pkg.version)

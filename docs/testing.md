@@ -40,7 +40,7 @@ a desktop and a phone-sized viewport.
 3. Load a direct board file, select a folder and drop a ZIP. Try an unsupported
    file and recover with a valid board. Check file information and status.
 4. For both formats switch sides, zoom, press the percentage to fit the board,
-   and enter and leave the expanded canvas. Compare Manual and KiCad. In
+   and enter and leave the expanded canvas. Compare Manual, KiCad and Altium. In
    Manual, switch schemes, hide and restore a layer, and edit its colors.
 5. Highlight a component. Add, move and rotate a badge. Check the standalone
    SVG and PNG for the intended colors and labels. Verify transparency outside
@@ -49,6 +49,24 @@ a desktop and a phone-sized viewport.
    dialog. Check that the open board and annotations survived. Also test
    `/impressum.html`, `/terms.html`, `/refunds.html` and `/privacy.html`
    directly, including both languages.
+
+## 3D checks
+
+- Confirm the 3D worker loads only after opening the tab. Replace a board
+  during loading and check the new board keeps its own components.
+- On both demos, inspect the top, bottom and isometric views and change
+  colors, lights, shadows, background, visibility, zoom and language.
+  Check the PNG after all parts load. Check both ZIP restore and return to 2D.
+- Confirm the Altium sample can copy the original PcbDoc material colors.
+  Check a browser without WebGL 2 retains a working 2D tab.
+- Compare both assemblies with ECAD Forge, including the RP2040 pin headers,
+  USB connector, crystal and empty R1 footprint. Check 29 populated RP2040
+  positions and 38 NodeMCU references. Restore the project ZIP and repeat.
+- Cancel an export, then save STEP and GLB with and without parts. Open both
+  files in independent readers. Compare dimensions in millimeters, physical
+  orientation and colors. Check no model requests leave the local origin.
+- Rotate a phone viewport, expand the view and return to 2D. Check that the
+  initial view fits automatically and that user zoom is retained.
 
 ## Consent checks
 

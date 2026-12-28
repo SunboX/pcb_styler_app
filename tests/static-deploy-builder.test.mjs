@@ -6,7 +6,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { StaticDeployBuilder } from '../src/StaticDeployBuilder.mjs'
 import { ServerAssetVersioner } from '../src/ServerAssetVersioner.mjs'
 
@@ -52,11 +52,14 @@ test('static deploy contains self-hosted browser bundles and legal pages', async
     const modules = [
         'main.mjs',
         'render-worker.mjs',
+        'assembly-worker.mjs',
         'legal/main.mjs',
         ...chunks
     ]
     const graph = await Promise.all(modules.map(read))
     for (const [index, source] of graph.entries()) {
+        // Absolute paths assembled inside the scene viewer bypass normal imports.
+        assert.doesNotMatch(source, /["']\/node_modules\/(?:three|trislate)\//u)
         // Worker and browser imports must resolve on a plain HTTP server
         // without Node resolution, import maps or third-party CDNs.
         for (const match of source.matchAll(
@@ -73,12 +76,43 @@ test('static deploy contains self-hosted browser bundles and legal pages', async
     assert.ok(
         graph.some((text) => text.includes('/render-worker.mjs?v=' + version))
     )
-    assert.match(graph[1], /postMessage/u)
-    assert.match(
-        await read('licenses.txt'),
-        /GNU AFFERO GENERAL PUBLIC LICENSE/u
+    assert.ok(
+        graph.some((text) => text.includes('/assembly-worker.mjs?v=' + version))
     )
-    assert.match(await read('licenses.txt'), /Arjun Barrett/u)
+    assert.match(graph[1], /postMessage/u)
+    assert.match(graph[2], /postMessage/u)
+    assert.ok(
+        (await readFile(path.join(outputRoot, 'demo/models.zip'))).length >
+            50000
+    )
+    for (const worker of [
+        'PcbScene3dGeometryWorker',
+        'import-worker',
+        'mesh-worker'
+    ]) {
+        assert.match(await read('chunks/' + worker + '.mjs'), /postMessage/u)
+    }
+    // Exercise the runtime entry points without a development server or import map.
+    for (const [file, api] of [
+        ['three', 'WebGLRenderer'],
+        ['OrbitControls', 'OrbitControls'],
+        ['VRMLLoader', 'VRMLLoader'],
+        ['3MFLoader', 'ThreeMFLoader'],
+        ['trislate', 'ReadStepFile']
+    ]) {
+        const url = pathToFileURL(
+            path.join(outputRoot, 'chunks', file + '.mjs')
+        )
+        const module = await import(url.href)
+        assert.equal(typeof module[api], 'function', file)
+    }
+    const licenses = await read('licenses.txt')
+    assert.match(licenses, /GNU AFFERO GENERAL PUBLIC LICENSE/u)
+    assert.match(licenses, /Arjun Barrett/u)
+    assert.match(licenses, /PCB Scene3D Viewer/u)
+    assert.match(licenses, /three\.js authors/u)
+    assert.match(licenses, /Trislate/u)
+    assert.match(licenses, /Alexander Milevski/u)
     assert.match(await read('.htaccess'), /Cache-Control.*no-store/u)
     assert.match(await read('.htaccess'), /AddType text\/javascript \.mjs/u)
     assert.match(

@@ -8,8 +8,8 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 ## 1. Scope
 
 PCB Styler turns KiCad and Altium boards into annotated, exportable assembly
-drawings in the browser. Version 1.1.0 aligns the start page, workspace,
-dialogs and footer with ECAD Forge. The application works without an account
+drawings and 3D assemblies in the browser. Version 1.2.0 adds material and
+lighting controls and CAD exports to the ECAD Forge interface. The application works without an account
 or analytics consent.
 
 ## 2. Open and inspect
@@ -35,7 +35,7 @@ or analytics consent.
 1. The default **Manual** scheme shows board shape, grey pads, pad drills
    and silkscreen with routed copper, zones, vias and via drills initially
    hidden. The editor offers the four launch schemes and editable layer
-   styles. The **KiCad** preset provides a detailed preview.
+   styles. The **KiCad** and **Altium** presets show a fixed palette for both board formats. Preserve manual colors when switching.
 2. Use an eye control for layer visibility. Offer fill color, opacity,
    border color and width where applicable. Keep pad and via drill controls
    separate. Reflect changes in the preview and exported images.
@@ -48,14 +48,33 @@ or analytics consent.
    and removal. Longer labels use a pill shape. Badges use the highlight
    fill and share text and border color, scale and adjustable shadow.
 
+## 3.1. Inspect in 3D
+
+1. Open the same board in 3D on demand. Retain the 2D drawing, annotations
+   and zoom. Offer top, bottom and isometric views, component visibility,
+   orbit, zoom and fit. Keep 2D accessible if WebGL 2 fails.
+2. Allow 3D colors to follow the 2D palette or be customized independently.
+   Offer solder mask, tracks, pours, edge and background. Where available,
+   copy Altium material colors from the original board.
+3. Update brightness, direction, elevation, warmth, shadow strength and
+   softness without resetting the camera. Allow disabling shadows.
+4. Keep renderer, helpers and workers on the app origin. Do not fetch
+   external model references. Enable 3D downloads after the last model loads.
+   Resolve companion models from local files, directories and archives.
+   Keep the RP2040 demo aligned with ECAD Forge, including its ten local
+   package models and its unpopulated resistor.
+
 ## 4. Export and restore
 
-1. Export stand-alone SVG and transparent PNG of the current view, including
+1. Export stand-alone SVG and transparent PNG of the 2D view, including
    its colors, persistent highlights and badges.
-2. Export a Project ZIP containing the source board and JSON settings.
+2. Export a Project ZIP containing the board, local models and JSON settings.
    Reopening it restores the board, side, render preset, layer settings,
-   highlights, badges and badge style.
-3. Where `navigator.modelContext.registerTool` is available, expose the
+   highlights, badges, badge style and 3D settings. Accept older archives.
+   Export the visible 3D camera view with lighting and background as PNG.
+3. Export STEP and GLB assemblies with physical dimensions, selected colors
+   and visible components. Allow cancellation and report conversion failures.
+4. Where `navigator.modelContext.registerTool` is available, expose the
    [WebMCP tools](../docs/webmcp.md) for active board state, styling,
    annotations and image export. The app must also start without WebMCP.
 
@@ -65,7 +84,7 @@ or analytics consent.
    language and theme where browser storage is available. The interface
    theme must not alter exported board colors.
 2. Show the runtime version, email, GitHub, Mastodon and analytics settings
-   in the footer. The bilingual imprint (`/impressum.html`), terms
+   in the footer alongside the translated German hosting notice and flag. The bilingual imprint (`/impressum.html`), terms
    (`/terms.html`), cancellation and refunds (`/refunds.html`) and privacy
    notice (`/privacy.html`) work both directly and in dialogs that preserve
    the board.

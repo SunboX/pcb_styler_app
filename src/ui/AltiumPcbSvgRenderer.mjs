@@ -21,7 +21,6 @@ import {
     isCopperPrimitive,
     prepareAltiumRenderBoard
 } from './AltiumPcbRenderModel.mjs'
-import { AltiumKicadPreviewStyles } from './AltiumKicadPreviewStyles.mjs'
 import { injectSupplementalPrimitiveMarkup } from './AltiumSupplementalPrimitiveRenderer.mjs'
 import { wrapAltiumMarkup } from './AltiumSvgSceneWrapper.mjs'
 import { PcbSvgRendererDecorator } from './PcbSvgRendererDecorator.mjs'
@@ -77,9 +76,6 @@ export class AltiumPcbSvgRenderer {
                     helpers
                 )
             },
-            afterLayerStyles(markup, _board, options, _context, helpers) {
-                return AltiumKicadPreviewStyles.apply(markup, options, helpers)
-            },
             overlayRenderer(board, _options, _context, helpers) {
                 const components = Array.isArray(board?.pcb?.components)
                     ? board.pcb.components
@@ -112,7 +108,7 @@ export class AltiumPcbSvgRenderer {
     /**
      * Renders an Altium board with the shared app palette and annotations.
      * @param {object | null} board
-     * @param {{ side?: 'front' | 'back', layerStyles?: Record<string, object>, colors?: Record<string, string>, highlightedFootprints?: readonly string[], hoveredFootprintId?: string, highlightColor?: string, badges?: readonly object[], badgeStyle?: object }} [options]
+     * @param {{ side?: 'front' | 'back', renderPreset?: string, layerStyles?: Record<string, object>, colors?: Record<string, string>, highlightedFootprints?: readonly string[], hoveredFootprintId?: string, highlightColor?: string, badges?: readonly object[], badgeStyle?: object }} [options]
      * @returns {string}
      */
     render(board, options = {}) {

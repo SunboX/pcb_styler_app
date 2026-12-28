@@ -550,6 +550,28 @@ test('layer controls and file status are separate and ordered', async () => {
     )
 })
 
+/** The editor and the independent legal documents carry the same local flag. */
+test('all footers show the localized hosting statement and inline German flag', async () => {
+    for (const page of ['index', 'impressum', 'terms', 'refunds', 'privacy']) {
+        const html = await readFile(
+            new URL('src/' + page + '.html', root),
+            'utf8'
+        )
+        const footer = html.match(/<footer\b[^>]*>(.*?)<\/footer>/su)?.[1]
+        assert.ok(footer, page)
+        assert.match(footer, /In Deutschland entwickelt und gehostet/u)
+        assert.match(footer, /Built and hosted in Germany/u)
+        const flag = tags(footer, 'svg').find(
+            (svg) => svg.class === 'germany-flag'
+        )
+        assert.equal(flag?.['aria-hidden'], 'true')
+        assert.deepEqual(
+            tags(footer, 'path').map((path) => path.fill),
+            ['#14171d', '#d00', '#ffce00']
+        )
+    }
+})
+
 /** Verify the footer remains navigable with JavaScript disabled. */
 test('legal footer links real localized pages, settings, contacts and the app version', async () => {
     const source = await shell()
