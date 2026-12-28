@@ -425,6 +425,27 @@ test('browser shell declares indexable canonical metadata', async () => {
     assert.doesNotMatch(source, /noindex/i)
 })
 
+/** Social crawlers can read the full card before the app starts. */
+test('Open Graph and Twitter share one accessible large preview', async () => {
+    const meta = tags((await shell()).split('</head>')[0], 'meta')
+    const og = Object.fromEntries(
+        meta.map((tag) => [tag.property, tag.content])
+    )
+    const twitter = Object.fromEntries(
+        meta.map((tag) => [tag.name, tag.content])
+    )
+    assert.equal(og['og:type'], 'website')
+    assert.equal(og['og:url'], 'https://pcb-styler.app/')
+    assert.equal(og['og:image:type'], 'image/png')
+    assert.equal(og['og:image:width'], '1200')
+    assert.equal(og['og:image:height'], '630')
+    assert.equal(twitter['twitter:card'], 'summary_large_image')
+    for (const field of ['title', 'description', 'image', 'image:alt']) {
+        assert.ok(og['og:' + field]?.trim(), field)
+        assert.equal(twitter['twitter:' + field], og['og:' + field])
+    }
+})
+
 /**
  * Verifies crawler control files allow the public app and list the sitemap.
  */

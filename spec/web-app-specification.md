@@ -116,6 +116,8 @@ or analytics consent.
 
 ## 6. Release acceptance
 
+- Before JavaScript runs, the home page exposes a large social preview with
+  a public 1200 × 630 PNG and matching Open Graph and Twitter descriptions.
 - Both examples and both source formats work on desktop and phone layouts.
   Check front and back, palettes, annotations, fit, zoom, full canvas,
   exported images and a project round trip.

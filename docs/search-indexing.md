@@ -10,6 +10,14 @@ PCB Styler is published as a public static browser app at
 directive, canonical URL, and sitemap link. The static deployment artifact also
 ships `robots.txt` and `sitemap.xml` from `src/`.
 
+## Link previews
+
+The Open Graph and Twitter tags in `src/index.html` point to the same
+1200 × 630 PNG at `/og/pcb-styler-colors.png`. The three boards show the
+[KiCad example](../src/demo/NOTICE.md) in copper, jade and blue. The static
+build copies the finished image. Use a new filename for replacement artwork
+and update both sets of tags, including the image descriptions.
+
 ## Code-owned checks
 
 - Keep `src/index.html` free of `noindex` directives unless the public site is
