@@ -102,31 +102,103 @@ test('one finger and fingers outside the frame leave the zoom alone', () => {
     assert.equal(zoom.value, 100)
 })
 
-test('Ctrl plus wheel zooms at the pointer while plain scrolling stays native', (t) => {
+test('scrolling zooms at the pointer as fast as in the 3D view', (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const { frame, zoom } = createViewport()
     const point = { x: 180, y: 160 }
     const before = frame.boardSpot(point)
-    const wheel = (options) =>
-        frame.dispatch('wheel', {
-            clientX: point.x,
-            clientY: point.y,
-            deltaMode: 0,
-            ...options
-        })
 
-    assert.equal(wheel({ deltaY: -40 }).defaultPrevented, false)
-    assert.equal(zoom.value, 100)
-
-    for (let i = 0; i < 10; i++) {
-        const event = wheel({ deltaY: -5, ctrlKey: true })
-        assert.equal(event.defaultPrevented, true)
-    }
-    assert.equal(Math.round(zoom.value), 165)
+    for (let i = 0; i < 10; i++)
+        assert.equal(wheel(frame, point, -100).defaultPrevented, true)
+    // OrbitControls divides by 0.95 for every 100 pixels.
+    assertClose(zoom, { value: 100 / 0.95 ** 10 })
     assertClose(frame.boardSpot(point), before)
     t.mock.timers.tick(500)
     assert.equal(frame.canvas.style.transform, '')
     assertClose(frame.boardSpot(point), before)
+
+    wheel(frame, point, 1000)
+    assertClose(zoom, { value: 100 })
+    wheel(frame, point, -3, { deltaMode: 1 })
+    assertClose(zoom, { value: 100 / 0.95 ** 0.48 })
+})
+
+test('sideways scrolling neither zooms nor reaches the page', () => {
+    const { frame, zoom } = createViewport()
+    const event = wheel(frame, { x: 180, y: 160 }, 0, { deltaX: 80 })
+    assert.equal(event.defaultPrevented, true)
+    assert.equal(zoom.value, 100)
+    assert.equal(frame.canvas.style.transform, '')
+})
+
+test('a trackpad pinch follows the fingers through Ctrl plus wheel', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { frame, zoom } = createViewport()
+    const point = { x: 180, y: 160 }
+    const before = frame.boardSpot(point)
+    for (let i = 0; i < 10; i++) wheel(frame, point, -5, { ctrlKey: true })
+    assert.equal(Math.round(zoom.value), 165)
+    assertClose(frame.boardSpot(point), before)
+})
+
+test('dragging with the mouse moves a zoomed board and swallows the click', () => {
+    const { frame } = createViewport()
+    pinch(frame, 100, 200)
+    assert.equal(frame.classList.contains('can-pan'), true)
+    const before = frame.boardSpot({ x: 250, y: 200 })
+
+    mouse(frame, 'pointerdown', 250, 200)
+    mouse(frame, 'pointermove', 252, 201)
+    assert.equal(frame.classList.contains('is-panning'), false)
+    mouse(frame, 'pointermove', 290, 170)
+    assert.equal(frame.classList.contains('is-panning'), true)
+    assertClose(frame.boardSpot({ x: 290, y: 170 }), before)
+    mouse(frame, 'pointerup', 290, 170, { buttons: 0 })
+    assert.equal(frame.classList.contains('is-panning'), false)
+    assert.equal(frame.canvas.style.transform, '')
+    assertClose(frame.boardSpot({ x: 290, y: 170 }), before)
+
+    assert.equal(click(frame).stopped, true)
+    assert.equal(click(frame).stopped, false)
+})
+
+test('a plain click, a badge and a finger do not start a drag', () => {
+    const { frame } = createViewport()
+    pinch(frame, 100, 200)
+    const before = frame.boardSpot({ x: 250, y: 200 })
+
+    mouse(frame, 'pointerdown', 250, 200)
+    mouse(frame, 'pointerup', 251, 200, { buttons: 0 })
+    assert.equal(click(frame).stopped, false)
+
+    for (const init of [{ defaultPrevented: true }, { pointerType: 'touch' }]) {
+        mouse(frame, 'pointerdown', 250, 200, init)
+        mouse(frame, 'pointermove', 320, 200, init)
+        mouse(frame, 'pointerup', 320, 200, { ...init, buttons: 0 })
+    }
+    assertClose(frame.boardSpot({ x: 250, y: 200 }), before)
+})
+
+test('scrolling during a drag keeps the board at the mouse', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { frame, zoom } = createViewport()
+    pinch(frame, 100, 200)
+    const before = frame.boardSpot({ x: 250, y: 200 })
+    mouse(frame, 'pointerdown', 250, 200)
+    mouse(frame, 'pointermove', 270, 210)
+    wheel(frame, { x: 270, y: 210 }, -400)
+    t.mock.timers.tick(500)
+    mouse(frame, 'pointermove', 260, 190)
+    assert.ok(zoom.value > 240)
+    assertClose(frame.boardSpot({ x: 260, y: 190 }), before)
+    zoom.zoomIn()
+    const held = frame.boardSpot({ x: 260, y: 190 })
+    mouse(frame, 'pointermove', 260, 190)
+    mouse(frame, 'pointermove', 250, 200)
+    assertClose(frame.boardSpot({ x: 250, y: 200 }), held)
+    mouse(frame, 'pointercancel', 250, 200)
+    assert.equal(frame.canvas.style.transform, '')
+    assert.equal(click(frame).stopped, false)
 })
 
 test('Safari trackpad gestures zoom at the pointer', () => {
@@ -250,6 +322,60 @@ function pinch(frame, from, to) {
 }
 
 /**
+ * Sends one wheel event.
+ * @param {FakeFrame} frame
+ * @param {{ x: number, y: number }} point
+ * @param {number} deltaY
+ * @param {object} init
+ * @returns {object}
+ */
+function wheel(frame, point, deltaY, init = {}) {
+    return frame.dispatch('wheel', {
+        clientX: point.x,
+        clientY: point.y,
+        deltaX: 0,
+        deltaY,
+        deltaMode: 0,
+        ...init
+    })
+}
+
+/**
+ * Sends one pointer event of a pressed mouse.
+ * @param {FakeFrame} frame
+ * @param {string} type
+ * @param {number} clientX
+ * @param {number} clientY
+ * @param {object} init
+ * @returns {object}
+ */
+function mouse(frame, type, clientX, clientY, init = {}) {
+    return frame.dispatch(type, {
+        pointerId: 1,
+        pointerType: 'mouse',
+        button: 0,
+        buttons: 1,
+        clientX,
+        clientY,
+        ...init
+    })
+}
+
+/**
+ * Sends a click and records whether it reached the board.
+ * @param {FakeFrame} frame
+ * @returns {{ stopped: boolean }}
+ */
+function click(frame) {
+    return frame.dispatch('click', {
+        stopped: false,
+        stopPropagation() {
+            this.stopped = true
+        }
+    })
+}
+
+/**
  * Creates one touch point.
  * @param {number} identifier
  * @param {number} clientX
@@ -286,7 +412,8 @@ class FakeNode {
     }
 
     /** Registers a listener once and removes it when its signal aborts. */
-    addEventListener(type, listener, { signal } = {}) {
+    addEventListener(type, listener, options) {
+        const signal = options?.signal
         const matches = (entry) =>
             entry.type === type && entry.listener === listener
         if (this.#listeners.some(matches)) return
@@ -345,6 +472,14 @@ class FakeFrame extends FakeNode {
         this.style = {
             setProperty: (name, value) => this.#properties.set(name, value),
             getPropertyValue: (name) => this.#properties.get(name) || ''
+        }
+        const classes = new Set()
+        this.classList = {
+            add: (name) => classes.add(name),
+            remove: (name) => classes.delete(name),
+            contains: (name) => classes.has(name),
+            toggle: (name, on) =>
+                on ? classes.add(name) : classes.delete(name)
         }
         this.canvas = new FakeNode()
         this.canvas.style = { transform: '' }
