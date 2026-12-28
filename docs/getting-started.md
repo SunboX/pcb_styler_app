@@ -39,10 +39,11 @@ colors.
    opacity, border color and width where available. Pad holes and via holes
    have independent controls.
 3. Choose **Front** or **Back** to see either side of the board. The minus
-   and plus buttons change the zoom from 50% to 400%. You can also pinch the
-   board with two fingers or on a trackpad, or hold **Ctrl** or **Command**
-   while turning the mouse wheel. Press the percentage to fit the board. Expand the canvas to use the available screen, then
-   press the same control again or use **Escape** to return to the editor.
+   and plus buttons change the zoom from 50% to 400%. As in 3D, you can also
+   scroll or pinch to zoom at the pointer. Drag a zoomed board with the mouse
+   or with one finger to move it. Press the percentage to fit the board.
+   Expand the canvas to use the available screen, then press the same control
+   again or use **Escape** to return to the editor.
 4. Hover over a component to inspect it. Click to keep a highlight or click it
    again to remove it. Pick the highlight color or use **Clear** to remove all
    highlights.

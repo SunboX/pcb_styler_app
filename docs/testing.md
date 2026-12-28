@@ -42,7 +42,9 @@ a desktop and a phone-sized viewport.
 4. For both formats switch sides, zoom, press the percentage to fit the board,
    and enter and leave the expanded canvas. Pinch the board on a touch screen
    and a trackpad. The spot between the fingers stays in place, the page keeps
-   its size and one finger still scrolls. Compare Manual, KiCad and Altium. In
+   its size and one finger still scrolls. With a mouse, scroll to zoom at the
+   pointer and drag the zoomed board. The drag must not highlight a component.
+   Compare Manual, KiCad and Altium. In
    Manual, switch schemes, hide and restore a layer, and edit its colors.
 5. Highlight a component. Add, move and rotate a badge. Check the standalone
    SVG and PNG for the intended colors and labels. Verify transparency outside

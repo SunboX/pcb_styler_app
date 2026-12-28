@@ -405,6 +405,8 @@ input[type='number'] {
     overflow: auto;
     /* One finger scrolls natively, ViewportZoom handles the pinch. */
     touch-action: pan-x pan-y;
+    -webkit-user-select: none;
+    user-select: none;
     min-width: 0;
     min-height: 0;
     display: grid;
@@ -414,6 +416,13 @@ input[type='number'] {
     background-image: radial-gradient(var(--dot) 0.8px, transparent 1px);
     background-size: 19px 19px;
     background-position: 50% 50%;
+}
+.viewport.can-pan {
+    cursor: grab;
+}
+.viewport.is-panning,
+.viewport.is-panning * {
+    cursor: grabbing;
 }
 .pcb-canvas {
     min-width: 0;
