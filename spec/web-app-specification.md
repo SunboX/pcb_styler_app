@@ -113,7 +113,15 @@ exports. The application works without an account or analytics consent.
    In GLB files, show pads over tracks and tracks over pours without mixed
    colors in common viewers. Keep plating visible inside drilled vias and
    preserve the diameter of undrilled vias. Keep STEP dimensions exact.
-4. Where `navigator.modelContext.registerTool` is available, expose the
+4. Keep the page address in step with the open board, tab, side, camera
+   preset, phone panel, profile, colors, lighting, highlights and badges.
+   Opening the address restores them. Use the parameter names of ECAD Forge
+   where both apps share a choice. Load the examples and public GitHub boards
+   directly. Ask for a local file by name and apply the view only to that file.
+   Never place board data in the address. Keep file names, badge texts and
+   custom settings in the fragment. Check every value and download boards
+   from GitHub only.
+5. Where `navigator.modelContext.registerTool` is available, expose the
    [WebMCP tools](../docs/webmcp.md) for active board state, styling,
    annotations and image export. The app must also start without WebMCP.
 

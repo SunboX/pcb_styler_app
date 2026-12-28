@@ -8,6 +8,8 @@ const german = {
     'Ready.': 'Bereit.',
     'Loading PCB board...': 'Platine wird geladen …',
     'Could not load board.': 'Die Platine konnte nicht geladen werden.',
+    'This link does not lead to a KiCad or Altium board on GitHub.':
+        'Dieser Link führt nicht zu einer KiCad- oder Altium-Platine auf GitHub.',
     'PCB render failed.': 'Die Platine konnte nicht dargestellt werden.',
     'PCB render worker failed.': 'Die Platine konnte nicht dargestellt werden.',
     'PNG export failed.': 'Der PNG-Export ist fehlgeschlagen.',
@@ -93,6 +95,9 @@ export class ViewMessages {
             return loaded[2]
                 ? `${loaded[1]} mit Einstellungen geladen.`
                 : `${loaded[1]} geladen.`
+        const linked = /^Open (.+) to restore this view\.$/s.exec(value)
+        if (linked)
+            return `Öffne ${linked[1]}, um diese Ansicht wiederherzustellen.`
         const invalid = /^Altium file is not a PCB document: (.+)$/s.exec(value)
         if (invalid) return `${invalid[1]} ist keine Altium-Platinendatei.`
         return this.text(value)

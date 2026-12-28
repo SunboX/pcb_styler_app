@@ -36,6 +36,7 @@ export class AppController {
     #openSequence = 0
     #studioPlane = null
     #svgDirty = false
+    #opened = null
 
     /** @type {string} */
     #lastSvg
@@ -283,12 +284,22 @@ export class AppController {
     }
 
     /**
+     * Reports each opened board before it is shown. The returned settings,
+     * such as those of a link, become part of the same update.
+     * @param {(board: { source?: object, sourceFileName: string, footprints: object[] }) => object | null} callback
+     * @returns {void}
+     */
+    bindOpened(callback) {
+        this.#opened = callback
+    }
+
+    /**
      * Handles file selection.
      * @param {FileList | File[]} files
-     * @param {object} [exampleStyles] Initial layer styles for sample boards.
+     * @param {{ styles?: object, source?: { demo?: string, url?: string } }} [options] Initial layer styles for sample boards and the origin of downloaded ones.
      * @returns {Promise<void>}
      */
-    async openFiles(files, exampleStyles) {
+    async openFiles(files, { styles, source } = {}) {
         if (!files || files.length === 0) return
 
         const request = ++this.#openSequence
@@ -298,11 +309,16 @@ export class AppController {
             const result = await this.#loader.loadFiles(files)
             if (request !== this.#openSequence) return
             this.#state.patch({
-                ...(exampleStyles && {
-                    layerStyles: exampleStyles,
+                ...(styles && {
+                    layerStyles: styles,
                     renderPreset: 'manual'
                 }),
                 ...(result.projectSettings || {}),
+                ...this.#opened?.({
+                    source,
+                    sourceFileName: result.sourceFileName,
+                    footprints: summarizeFootprints(result.board)
+                }),
                 // Only parsed source files can supply the board or binary models.
                 board: result.board,
                 sourceFileName: result.sourceFileName,

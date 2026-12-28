@@ -6,6 +6,7 @@ import { AppState } from './core/AppState.mjs'
 import { WebMcpBridge } from './integrations/WebMcpBridge.mjs'
 import { AppView } from './ui/AppView.mjs'
 
+import { LinkState } from './ui/LinkState.mjs'
 import { StylerShell } from './ui/StylerShell.mjs'
 import { initializeAnalyticsConsent } from './AnalyticsConsent.mjs'
 import { LegalDialogController } from './legal/LegalDialogController.mjs'
@@ -21,12 +22,16 @@ async function bootstrap() {
     const controller = new AppController({ state, view })
     const webMcp = new WebMcpBridge({ controller })
 
-    new StylerShell(state, controller).initialize()
+    const shell = new StylerShell(state, controller)
+    shell.initialize()
     initializeAnalyticsConsent(document.documentElement.lang)
     new LegalDialogController().initialize()
     await controller.init()
     webMcp.register()
-    await loadVersion(view)
+    await Promise.all([
+        loadVersion(view),
+        new LinkState(state, controller, shell).initialize()
+    ])
 }
 
 /**

@@ -58,7 +58,14 @@ a desktop and a phone-sized viewport.
 5. Highlight a component. Add, move and rotate a badge. Check the standalone
    SVG and PNG for the intended colors and labels. Verify transparency outside
    the PCB. Export and reopen a Project ZIP and compare the restored settings.
-6. Open each footer document, follow a link between documents and close the
+6. For both examples change the tab, side, profile, scheme, a layer color, the
+   highlights and a badge. Reload and compare the view. Open the address in a
+   second window. Repeat in 3D with the **Bottom** camera, which must be correct
+   from the first frame, and with **Lighting** at phone width. Open a board from
+   GitHub with `?url=` and try an address on another host. Open a local file,
+   reload, select the same file again and check that its view returns. Another
+   file must open without the badges of the link.
+7. Open each footer document, follow a link between documents and close the
    dialog. Check that the open board and annotations survived. Also test
    `/impressum.html`, `/terms.html`, `/refunds.html` and `/privacy.html`
    directly, including both languages.

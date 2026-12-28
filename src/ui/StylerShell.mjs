@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { BoardFileLoader } from '../core/BoardFileLoader.mjs'
+import { BoardSources } from '../core/BoardSources.mjs'
 import { StudioTabs } from './StudioTabs.mjs'
 import { StylePresets } from './StylePresets.mjs'
 import { ViewportZoom } from './ViewportZoom.mjs'
@@ -15,11 +16,17 @@ export class StylerShell {
     #fetching
     #styles
     #board
+    #tabs
 
     /** Connects to the existing state and file loader, including project ZIPs. */
     constructor(state, controller) {
         this.#state = state
         this.#controller = controller
+    }
+
+    /** The 2D and 3D views of the open board. */
+    get tabs() {
+        return this.#tabs
     }
 
     /** Install once before rendering the first document. */
@@ -40,7 +47,7 @@ export class StylerShell {
             )
             this.#remember('theme', root.dataset.theme)
         }
-        new StudioTabs(this.#state, this.#controller)
+        this.#tabs = new StudioTabs(this.#state, this.#controller)
         this.#language(root.lang)
         locale.onchange = () => {
             this.#language(locale.value)
@@ -129,7 +136,11 @@ export class StylerShell {
             }
         }
         for (const button of area.querySelectorAll('[data-example]')) {
-            button.onclick = () => this.#example(button.dataset.example)
+            button.onclick = () =>
+                this.open(
+                    { demo: BoardSources.demo(button.dataset.example) },
+                    StylePresets.create(this.#palette)
+                )
         }
     }
 
@@ -160,33 +171,38 @@ export class StylerShell {
         )
     }
 
-    /** Load the matching local package archive for the RP2040 example. */
-    async #example(name) {
+    /**
+     * Download an example with its models, or a public board from GitHub.
+     * @param {{ demo?: string, url?: string }} source
+     * @param {object} [styles] Initial layer styles.
+     * @returns {Promise<void>}
+     */
+    async open(source, styles) {
         this.#fetching?.abort()
         const request = new AbortController()
         this.#fetching = request
+        const downloads = BoardSources.files(source)
+        if (!downloads.length) {
+            this.#state.setValue(
+                'status',
+                'This link does not lead to a KiCad or Altium board on GitHub.'
+            )
+            return
+        }
         this.#state.setValue('status', 'Loading PCB board...')
         try {
-            const names = [name]
-            if (name === 'RP2040_minimal.kicad_pcb') names.push('models.zip')
             const files = await Promise.all(
-                names.map(async (fileName) => {
-                    const response = await fetch(
-                        '/demo/' + encodeURIComponent(fileName),
-                        {
-                            signal: request.signal
-                        }
-                    )
-                    if (!response.ok) throw new Error('Sample unavailable')
-                    return new File([await response.blob()], fileName)
+                downloads.map(async ({ name, url }) => {
+                    const response = await fetch(url, {
+                        signal: request.signal,
+                        referrerPolicy: 'no-referrer'
+                    })
+                    if (!response.ok) throw new Error('Board unavailable')
+                    return new File([await response.blob()], name)
                 })
             )
-            if (!request.signal.aborted) {
-                await this.#controller.openFiles(
-                    files,
-                    StylePresets.create(this.#palette)
-                )
-            }
+            if (!request.signal.aborted)
+                await this.#controller.openFiles(files, { styles, source })
         } catch {
             if (!request.signal.aborted)
                 this.#state.setValue('status', 'Could not load board.')

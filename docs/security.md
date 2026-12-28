@@ -21,6 +21,23 @@ Browsers with WebMCP support can expose the active board's state, controls and
 SVG or PNG output to an authorized browser assistant. Review that assistant's
 permissions before opening confidential work. See the [tool list](webmcp.md).
 
+## Links
+
+The page address describes the open board and its view. Anyone who receives it
+can read these details. The board source is never part of it.
+
+- The query names an example or a file on GitHub, the view and the references
+  of highlighted parts. The web server receives it when the page loads.
+- The fragment after `#` holds the name of a local board file, badge texts,
+  custom colors and long selections. Browsers do not send this part to the web
+  server. With analytics enabled, the tracker reads the complete page address
+  including the fragment.
+- Every value of a link is checked before use. Badge ids are assigned again,
+  texts are escaped and damaged settings fall back to the basic view.
+- A link can only download `.kicad_pcb` and `.PcbDoc` files. The app always
+  requests them from `https://raw.githubusercontent.com`, whatever host the
+  link names, without a referrer. Other addresses are rejected.
+
 ## Browser storage
 
 The app records preferences in local storage when it is available.
@@ -39,6 +56,9 @@ tab can still accept or decline analytics. A future visit asks again.
 - The app downloads its bundles, inline icons, styles, legal documents and
   examples from the same origin. The local Express server exposes app assets,
   health and version information. The deployed version endpoint uses PHP.
+- Opening a link to a board on GitHub downloads that file from
+  `https://raw.githubusercontent.com`. GitHub receives the usual connection
+  data. Without such a link the app does not contact GitHub.
 - Only a grant on `https://pcb-styler.app` enables the optional tracker at
   `https://analytics.andrefiedler.de/tracker.js`. It can send page and referrer
   details, interaction counts, usage duration, error diagnostics and a device

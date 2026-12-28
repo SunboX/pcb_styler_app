@@ -131,9 +131,49 @@ simplified illustrations. Check clearances against the manufacturer's data.
 
 Save a project before closing the tab, reloading or replacing the board. Reopen
 the ZIP through **Open file** to restore the side, render preset, layer settings,
-highlights, badges, badge style, models and 3D settings. Camera positions are
-temporary. Share an image if the recipient should see only the drawing. A
+highlights, badges, badge style, models and 3D settings. The ZIP does not store
+the camera. Share an image if the recipient should see only the drawing. A
 project ZIP discloses the underlying design and the included model files.
+
+## Share a link
+
+The address of the page always describes the current view. Copy it from the
+address bar, bookmark it or reload the page to return to the same place. It
+covers the open tab, the board side, the 3D camera preset, the phone panel,
+the profile, colors, layers, lighting, highlighted parts and badges. Zoom, a
+freely rotated camera and running downloads are not part of it.
+
+| Board                          | What the link does                                       |
+| ------------------------------ | -------------------------------------------------------- |
+| RP2040 Minimal, NodeMCU ESP12  | Opens the example with the view                          |
+| Public board on GitHub         | Downloads the board from GitHub and opens it             |
+| Local file, folder or ZIP file | Asks for the board file by name, then restores your view |
+
+A link never contains the board itself. For a local design, send the board or a
+**Project ZIP** as well. To link a board on GitHub, add the address of its
+`.kicad_pcb` or `.PcbDoc` file:
+
+```text
+https://pcb-styler.app/?url=https://github.com/owner/repo/blob/main/board.kicad_pcb
+```
+
+The links use the names known from ECAD Forge where both apps offer the same
+choice. You can also write them by hand.
+
+| Parameter       | Values                                                          |
+| --------------- | --------------------------------------------------------------- |
+| `demo`          | `kicad` or `altium`                                             |
+| `url`           | Board file on `github.com` or `raw.githubusercontent.com`       |
+| `github`, `ref` | `owner/repo/path/board.kicad_pcb` and a branch, tag or commit   |
+| `view`          | `2d` or `3d`                                                    |
+| `side`          | `back`                                                          |
+| `camera`        | `top` or `bottom`                                               |
+| `panel`         | `lights` or `annotations`, for the 3D controls on a phone       |
+| `profile`       | `kicad` or `altium`                                             |
+| `scheme`        | `copper`, `jade`, `blue`, `graphite` or `default`               |
+| `component`     | Reference such as `U3`. Repeat it to highlight several parts    |
+| `#document`     | Name of a local board file                                      |
+| `#edits`        | Badges and custom settings in compressed form, added by the app |
 
 ## Privacy and legal information
 

@@ -42,6 +42,15 @@ PNG export uses the current SVG viewBox. If the KiCad file has missing or unusua
 - Opening a normal Altium ZIP that contains only a `.PcbDoc` still loads the
   board but has no PCB Styler settings to restore.
 
+## Link Does Not Restore a Board
+
+- A link to a local file cannot open it. Browsers require a selection by the
+  user. Open the file named on the start page to restore the view.
+- For GitHub, use the address of a single `.kicad_pcb` or `.PcbDoc` file in a
+  public repository. Private repositories and Git LFS files are not supported.
+- Chat apps sometimes cut long addresses. The board then opens without badges or
+  custom colors. Send a project ZIP for heavily edited views.
+
 ## LIVE Works Locally But Not After Deployment
 
 - Run `npm run build:static` and verify `.deploy-src/index.html` contains `/main.mjs?v=<package version>`.

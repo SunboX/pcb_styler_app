@@ -72,6 +72,8 @@ export class BoardStudio {
             }
         })
         BoardStudio.applyVisibility(this.#runtime, this.#style, true)
+        // Links can start with another camera. Set it before the first frame.
+        if (this.#preset !== 'isometric') this.preset()
         const result = await loaded
         this.#finish = null
         if (this.#disposed) return

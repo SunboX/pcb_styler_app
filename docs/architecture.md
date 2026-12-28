@@ -16,6 +16,8 @@ the same local browser pipeline.
 - `src/main.mjs`: bootstrap and dependency wiring.
 - `src/ui/StylerShell.mjs` connects the landing page to the editor, including local examples, theme, language, help, palette selection and zoom.
 - `src/ui/ViewportZoom.mjs` is a free camera with the limits and the wheel step of ECAD Forge. It zooms from the buttons, scrolling, touch pinches and trackpad gestures, and moves the board with the mouse or one finger. The spot below the pointer stays in place at every size. The board is never centered or held at an edge while zooming. A running gesture uses a CSS transform. Its result then moves into the custom properties `--scale`, `--board-x` and `--board-y`, which are relative to the viewport size.
+- `src/core/BoardSources.mjs` lists the boards that a link can open: the bundled examples and single board files on GitHub.
+- `src/core/ViewLink.mjs` reads and writes the page address. `src/ui/LinkState.mjs` connects it to the state, the tabs and the browser history.
 - `src/ui/StylePresets.mjs` maps each named palette to editable layer settings. Project archives store those ordinary settings so older project files remain compatible.
 - `src/AnalyticsConsent.mjs` gates optional production analytics behind the visitor’s choice.
 - `src/legal/LegalDialogController.mjs` opens standalone legal documents inside the editor. Each page has an independent, lightweight module and stylesheet.
@@ -48,6 +50,30 @@ the same local browser pipeline.
 7. `BoardSvgRenderer` routes KiCad models to the app-local `KicadPcbSvgRenderer`, which calls `KicadPlainSvgRenderer.renderPcb` from `kicad-toolkit/extensions`, and routes Altium models to the app-local `AltiumPcbSvgRenderer`, which calls `altium-toolkit`'s base `PcbSvgRenderer`; both wrappers then pass toolkit SVG output through `PcbSvgRendererDecorator` with format-specific class and geometry adapters.
 8. `AppController` derives compact hovered component information from the active board and hover footprint id, then `AppView` inserts the SVG, delegates component click/hover events from shared footprint hit areas, renders the right-sidebar hover info panel, converts badge drags to board coordinates, updates the footer version node, and handles SVG/transparent-PNG/project ZIP download creation.
 9. `WebMcpBridge` registers agent-facing tools against `navigator.modelContext` when the early WebMCP API is available; tools call public controller methods that reuse the same state updates as UI actions.
+
+## Links to a view
+
+The query uses the parameter names of ECAD Forge for the source, the tab, the
+panel and components. ECAD Forge already links its GitHub boards with `url`.
+The tab and the color scheme are always listed, other values only when they
+differ from the initial view. Data that does not belong in server logs goes into the fragment: the name of a local
+file and the `edits`, a deflated JSON object in URL-safe Base64. It contains
+only the differences from the named color scheme.
+
+`LinkState` waits 400 ms after the last change and then replaces the current
+history entry. It writes immediately when the page loses focus, so the address
+is current before anybody copies it. Hovering and status messages do not count
+as changes.
+
+`AppController.bindOpened` supplies the settings of a link while a board is
+opened. They join the same state update as the board, so the first drawing
+already shows them. `StudioTabs.restore` then selects the tab, the panel and
+the camera, which is set before the first 3D frame. The settings pass through
+the same normalization as those of a project ZIP.
+
+A link to a local file waits until a board with this name is opened. Any other
+board ends the wait. A link that cannot be loaded keeps its address, so
+reloading the page tries again.
 
 ## Rendering Model
 
@@ -151,7 +177,7 @@ the opposite side stays behind the edge during rotation and PNG export.
 The canvas drop shadow follows the projected light.
 PNG export waits for the model completion event, renders synchronously
 and composites the current backdrop and shadow. The ZIP stores validated
-`studio` settings. Camera pose, generated meshes and GPU resources stay local.
+`studio` settings. A link stores the camera preset. Camera pose, generated meshes and GPU resources stay local.
 
 The two tabs share one set of annotation controls and one project state.
 `StudioPointer` separates component taps and badge drags from orbit gestures.

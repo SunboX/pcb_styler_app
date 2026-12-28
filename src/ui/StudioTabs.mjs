@@ -19,6 +19,8 @@ export class StudioTabs {
     #generation = 0
     #ready = false
     #backdrop
+    #camera = 'isometric'
+    #moved = () => {}
 
     /** Bind only the lightweight editor. WebGL and scene preparation start on the first visit. */
     constructor(state, controller) {
@@ -26,7 +28,10 @@ export class StudioTabs {
         this.#state = state
         StudioControls.install()
         for (const tab of all('.studio-tabs button')) {
-            tab.onclick = () => this.#select(tab.id === 'tab3d')
+            tab.onclick = () => {
+                this.#select(tab.id === 'tab3d')
+                this.#moved()
+            }
             tab.onkeydown = (event) => {
                 if (
                     !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(
@@ -39,20 +44,23 @@ export class StudioTabs {
                     event.key === 'End' ||
                     (event.key !== 'Home' && !this.#active)
                 this.#select(show)
+                this.#moved()
                 $(show ? '#tab3d' : '#tab2d').focus()
             }
         }
         for (const button of all('button[data-panel]')) {
             button.onclick = () => {
-                $('.workspace').dataset.panel = button.dataset.panel
-                this.#pressed('button[data-panel]', button)
+                this.#showPanel(button.dataset.panel)
+                this.#moved()
             }
         }
         for (const button of all('[data-camera]')) {
             button.onclick = () => {
-                this.#studio?.preset(button.dataset.camera)
+                this.#camera = button.dataset.camera
+                this.#studio?.preset(this.#camera)
                 this.#pressed('[data-camera]', button)
                 this.#refresh()
+                this.#moved()
             }
         }
         for (const button of all('#studioPresetControls button')) {
@@ -90,6 +98,47 @@ export class StudioTabs {
             button.onclick = () => this.#action(button.dataset.studioAction)
         $('#themeSwitch').addEventListener('click', () => this.#refresh())
         state.subscribe((snapshot, keys) => this.#sync(snapshot, keys))
+    }
+
+    /**
+     * The open tab, the phone panel and the camera preset for a link.
+     * @returns {{ view: string, panel: string, camera: string }}
+     */
+    get place() {
+        return {
+            view: this.#active ? '3d' : '2d',
+            panel: $('.workspace').dataset.panel ?? 'colors',
+            camera: this.#camera
+        }
+    }
+
+    /**
+     * Reports when the user changes the tab, the panel or the camera preset.
+     * @param {() => void} callback
+     * @returns {void}
+     */
+    bindPlaceChange(callback) {
+        this.#moved = callback
+    }
+
+    /**
+     * Returns to the place of a link once its board is open.
+     * @param {{ view: string, panel: string, camera: string }} place
+     * @returns {void}
+     */
+    restore({ view, panel, camera }) {
+        this.#showPanel(panel)
+        this.#camera = camera
+        this.#pressed('[data-camera]', $(`[data-camera="${camera}"]`))
+        this.#studio?.preset(camera)
+        this.#select(view === '3d')
+        this.#refresh()
+    }
+
+    /** Phones show one group of 3D controls at a time. */
+    #showPanel(name) {
+        $('.workspace').dataset.panel = name
+        this.#pressed('button[data-panel]', $(`button[data-panel="${name}"]`))
     }
 
     /** Keep mutually exclusive choices visually stable. */
@@ -159,6 +208,7 @@ export class StudioTabs {
         if (newBoard) {
             this.#generation++
             this.#ready = false
+            this.#camera = 'isometric'
             this.#exportStatus(false)
             $('#assemblyNotice').hidden = true
             this.#studio?.dispose()
@@ -344,7 +394,7 @@ export class StudioTabs {
         this.#studio?.dispose()
         this.#studio = null
         this.#feedback('loading')
-        this.#pressed('[data-camera]', $('[data-camera="isometric"]'))
+        this.#pressed('[data-camera]', $(`[data-camera="${this.#camera}"]`))
         this.#refresh()
         try {
             const { BoardStudio } = await import('../three/BoardStudio.mjs')
@@ -352,6 +402,7 @@ export class StudioTabs {
             const studio = new BoardStudio()
             this.#studio = studio
             studio.update(this.#style())
+            studio.preset(this.#camera)
             await studio.mount(
                 $('.studio-mount'),
                 this.#snapshot,

@@ -31,6 +31,10 @@ or export **STEP** and **GLB** with or without annotations. A project ZIP
 keeps your settings and referenced local models. The 3D tab uses WebGL 2
 and loads its renderer on demand.
 
+The address of the page follows the open board, tab, side, camera, colors and
+annotations. Copy it to [share the view](docs/getting-started.md#share-a-link)
+of an example or a public board on GitHub.
+
 The header offers help, German and English, and light and dark themes. The
 footer provides legal information and analytics settings. Optional usage
 analytics start only after consent on the production site. The app serves
