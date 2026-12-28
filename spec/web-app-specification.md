@@ -29,9 +29,10 @@ or analytics consent.
    toggle. The reverse side must reflect the board's physical orientation.
    Fit returns the board to its initial framing. A pinch with two fingers or
    on a trackpad zooms the board around that point, not the page. Scrolling
-   zooms at the pointer at the speed of the 3D view. The mouse or one finger
-   moves the zoomed board. Viewport zoom does not change the board geometry or exported
-   drawing.
+   zooms at the pointer with the step and limits of ECAD Forge. The spot below
+   the pointer stays in place at every size, without centering or edge limits.
+   The mouse, or one finger after zooming, moves the board. Viewport zoom does
+   not change the board geometry or exported drawing.
 
 ## 3. Style and annotate
 
