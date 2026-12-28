@@ -125,6 +125,9 @@ joints before drawing, including late arrivals during model loading. The
 viewer still decides which individual joints have a visible component.
 The mask rims and laminate walls define the board perimeter. The viewer
 shades them using the live mask and nearby covered pour colors on each face.
+`StudioAppearance.palette` always starts tracks and pours with different
+materials. The viewer then lifts covered tracks slightly above the pours, so
+both can take any color later without mixing in the depth buffer.
 It draws silkscreen only on the face towards the camera, so raised ink on
 the opposite side stays behind the edge during rotation and PNG export.
 The canvas drop shadow follows the projected light.
