@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { AssemblyJob } from './AssemblyJob.mjs'
 import { BoardScene } from './BoardScene.mjs'
 import { StudioAppearance } from './StudioAppearance.mjs'
+import { StudioSolder } from './StudioSolder.mjs'
 
 /** One local Three.js workspace per loaded PCB, retained across tab switches. */
 export class BoardStudio {
@@ -57,11 +58,12 @@ export class BoardStudio {
             },
             onProgress: (row) => {
                 if (row.stage === 'error' || row.stage === 'complete')
-                    this.#finish(row.stage)
+                    this.#finish?.(row.stage)
                 if (!this.#disposed) progress(row.overall)
             }
         })
         const result = await loaded
+        this.#finish = null
         if (this.#disposed) return
         if (result !== 'complete' || !this.#renderer)
             throw new Error('3D initialization failed')
@@ -82,6 +84,8 @@ export class BoardStudio {
     #modules() {
         const studio = this
         class StudioScene extends THREE.Scene {
+            #solder = new StudioSolder()
+
             /** Capture the scene on first draw, including the runtime's camera and WebGL canvas. */
             onBeforeRender(renderer, scene, camera) {
                 if (!studio.#renderer) {
@@ -90,6 +94,7 @@ export class BoardStudio {
                     studio.#camera = camera
                     StudioAppearance.light(this, renderer, studio.#style)
                 }
+                this.#solder.apply(this, studio.#style, !!studio.#finish)
                 const filter = StudioAppearance.dropShadow(
                     studio.#style,
                     camera

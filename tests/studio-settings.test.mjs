@@ -26,6 +26,7 @@ test('3D starts with a readable copper palette and maps the 2D zone opacity', ()
         shadow: 55,
         softness: 48,
         components: true,
+        solder: true,
         shadows: true,
         linked: true
     })
@@ -93,6 +94,7 @@ test('3D accepts only hex colors, booleans and bounded finite numbers', () => {
             shadow: Infinity,
             softness: NaN,
             components: 1,
+            solder: 'false',
             shadows: 'false',
             linked: 'true',
             background: '',
@@ -149,7 +151,7 @@ test('3D follows 2D until customized and can re-link without resetting the light
     assert.deepEqual(next.studio, StudioSettings.normalize())
 })
 
-test('3D material, lighting and shadow overrides survive project ZIP round trips', () => {
+test('3D material, lighting and visibility overrides survive project ZIP round trips', () => {
     const state = new AppState({
         board: {},
         sourceFileName: 'sample.PcbDoc',
@@ -167,13 +169,19 @@ test('3D material, lighting and shadow overrides survive project ZIP round trips
             shadows: false,
             shadow: 81,
             softness: 15,
-            components: false
+            components: false,
+            solder: false
         }
     })
     const archive = ProjectArchive.create(snapshot)
     const result = ProjectArchive.find([{ name: 'board.zip', bytes: archive }])
     const restored = state.patch({ board: {}, ...result.settings })
     assert.deepEqual(restored.studio, snapshot.studio)
+    assert.equal(restored.studio.solder, false)
+    assert.equal(
+        state.patch({ studio: { components: true } }).studio.solder,
+        false
+    )
     assert.equal(restored.studio.linked, false)
     assert.equal(restored.studio.surface, '#004433')
     assert.deepEqual(restored.layerStyles, snapshot.layerStyles)
@@ -229,7 +237,7 @@ test('old project ZIP files derive linked 3D colors without inheriting the last 
     const state = new AppState({
         board: {},
         sourceBytes: new Uint8Array([6, 7]),
-        studio: { linked: false, shadow: 9, components: false }
+        studio: { linked: false, shadow: 9, components: false, solder: false }
     })
     const oldSnapshot = state.getSnapshot()
     const restored = state.patch({ board: {}, ...archive.settings })

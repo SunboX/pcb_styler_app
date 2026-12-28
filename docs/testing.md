@@ -22,6 +22,21 @@ badges, project archives, WebMCP, deployment and consent handling. Keep
 format-specific parser and base renderer tests in the KiCad and Altium
 toolkits. Add an app regression test for each user-facing change.
 
+### Local viewer preview
+
+To check the laminate changes in `pcb-scene3d-viewer` 2.2.15 before its
+release, run `npm pack` in the viewer checkout. After `npm ci` in this app,
+install the resulting archive with
+`npm install --no-save --ignore-scripts /path/to/pcb-scene3d-viewer-2.2.15.tgz`.
+Then run the app tests and static build. A fresh `npm ci` restores the
+published viewer pinned in the lockfile.
+
+Zoom in on a cut edge and set a neutral substrate color. Change the mask
+and then a nearby covered pour, one at a time. The adjacent edge should
+pick up the color while the center of the core stays neutral.
+
+### Legal pages
+
 The legal pages are generated from `src/legal/LegalDocuments.mjs` and
 `src/legal/seller.json`. After changing the source text or provider details,
 run `npm run sync:legal`, review the generated files, then run
@@ -65,6 +80,10 @@ a desktop and a phone-sized viewport.
 - Switch between all four schemes. Inspect the substrate at drilled holes,
   mask openings and the board outline. Check that the substrate follows
   solder-mask edits until overridden and component finishes stay unchanged.
+- Turn off **Show solder** on both examples and inspect the exposed pads and
+  component terminals. Check the PNG. Hide and restore components, change the
+  preset and reopen the ZIP. Solder must remain off until enabled. A project
+  without the setting should show solder.
 - Confirm the 3D worker loads only after opening the tab. Replace a board
   during loading and check the new board keeps its own components.
 - On both demos, inspect the top, bottom and isometric views and change

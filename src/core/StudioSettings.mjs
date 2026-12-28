@@ -24,6 +24,7 @@ const defaults = {
     softness: 48,
     shadows: true,
     components: true,
+    solder: true,
     linked: true
 }
 
@@ -180,7 +181,7 @@ export class StudioSettings {
                     result[key] = Math.min(max, Math.max(min, patch[key]))
                 }
             }
-            for (const key of ['linked', 'components', 'shadows']) {
+            for (const key of ['linked', 'components', 'solder', 'shadows']) {
                 if (typeof patch[key] === 'boolean') result[key] = patch[key]
             }
         }

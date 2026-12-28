@@ -57,7 +57,7 @@ export class StudioControls {
         return `<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-${name}"/></svg>`
     }
 
-    /** Switch linked colors, component visibility or shadow rendering. */
+    /** Switch linked colors, component and solder visibility or shadow rendering. */
     static #toggle(key, en, de) {
         return `<label class="studio-switch">${this.#text(en, de)}<input type="checkbox" role="switch" data-studio="${key}"></label>`
     }
@@ -98,7 +98,10 @@ export class StudioControls {
             ${this.#toggle('linked', 'Link with 2D', 'Mit 2D koppeln')}</section>
             <section class="control-group studio-paint"><h2 class="panel-label">${this.#text('Materials', 'Materialien')}</h2>
             ${rows}<button type="button" class="studio-link" data-studio-action="auto">${this.#text('Use theme background', 'Design-Hintergrund verwenden')}</button></section>
-            <section class="control-group">${this.#toggle('components', 'Show components', 'Bauteile anzeigen')}</section>`
+            <section class="control-group">
+                ${this.#toggle('components', 'Show components', 'Bauteile anzeigen')}
+                ${this.#toggle('solder', 'Show solder', 'Lötzinn anzeigen')}
+            </section>`
     }
 
     /** A numeric value stays visible while operating each slider. */

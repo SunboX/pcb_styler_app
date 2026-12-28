@@ -207,8 +207,10 @@ export class StudioTabs {
         for (const input of all('[data-studio]')) {
             const key = input.dataset.studio
             const value = display[key]
-            if (input.type === 'checkbox') input.checked = value
-            else if (input.type === 'range') {
+            if (input.type === 'checkbox') {
+                input.checked = value
+                if (key === 'solder') input.disabled = !style.components
+            } else if (input.type === 'range') {
                 const reading = $(`[data-reading="${key}"]`)
                 input.value = value
                 input.disabled =

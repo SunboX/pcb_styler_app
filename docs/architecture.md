@@ -115,7 +115,10 @@ is disabled. A generation counter rejects late results after file changes.
 
 The viewer's module factory supplies a per-view Three.js scene and controls.
 `StudioAppearance` updates generated materials and both directional lights
-without rebuilding the scene. The canvas drop shadow follows the projected
+without rebuilding the scene. `StudioSolder` gates the materials of generated
+joints before drawing, including late arrivals during model loading. The
+viewer still decides which individual joints have a visible component.
+The canvas drop shadow follows the projected
 light. PNG export waits for the model completion event, renders synchronously
 and composites the current backdrop and shadow. The ZIP stores validated
 `studio` settings. Camera pose, generated meshes and GPU resources stay local.

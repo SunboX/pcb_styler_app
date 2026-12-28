@@ -80,7 +80,12 @@ colors.
    or adjust strength and softness. **Reset** restores the lighting and shadow
    defaults. A custom background stays the same when switching the interface
    theme. On a phone, choose **Colors** or **Light & shadows** below the board.
-5. The 3D view uses WebGL 2. Component geometry comes from local files or
+5. In **Colors**, switch off **Show solder** to inspect pins, pads and
+   component terminals without the generated joints. Solder starts on.
+   Hiding components temporarily disables the switch and preserves your
+   choice. The project ZIP saves it and the 3D PNG shows the selected finish.
+   STEP and GLB omit generated solder in either setting.
+6. The 3D view uses WebGL 2. Component geometry comes from local files or
    embedded models. Missing models can appear as simplified packages. The
    viewer does not request referenced files from the internet. Hide components
    to inspect the copper or return to **2D** if WebGL is unavailable.

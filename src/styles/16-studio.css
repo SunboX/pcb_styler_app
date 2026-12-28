@@ -292,8 +292,10 @@
 .studio-range input::-moz-range-progress {
     background: var(--button-orange);
 }
+.studio-switch:has(:disabled),
 .studio-range:has(:disabled) {
     opacity: 0.5;
+    cursor: default;
 }
 .studio-shadow .studio-switch {
     font-size: 1.1rem;
