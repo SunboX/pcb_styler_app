@@ -30,8 +30,8 @@ can read these details. The board source is never part of it.
   of highlighted parts. The web server receives it when the page loads.
 - The fragment after `#` holds the name of a local board file, badge texts,
   custom colors and long selections. Browsers do not send this part to the web
-  server. With analytics enabled, the tracker reads the complete page address
-  including the fragment.
+  server. With analytics enabled, the tracker sends page addresses without the
+  query and the fragment.
 - Every value of a link is checked before use. Badge ids are assigned again,
   texts are escaped and damaged settings fall back to the basic view.
 - A link can only download `.kicad_pcb` and `.PcbDoc` files. The app always
