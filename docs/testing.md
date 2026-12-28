@@ -76,6 +76,9 @@ a desktop and a phone-sized viewport.
 - View the Altium demo at an angle against a dark background with a pale
   substrate. Check both edges of the cut wall for a bright line in the
   preview and PNG. Turn the board over and check the white print is intact.
+- Zoom in on the tracks beside the tantalum capacitor of the Altium demo and
+  orbit slowly, down to a flat angle. Tracks must cover the pours that they
+  cross completely, as in 2D, without flickering pieces of either color.
 - Turn off **Show solder** on both examples and inspect the exposed pads and
   component terminals. Check the PNG. Hide and restore components, change the
   preset and reopen the ZIP. Solder must remain off until enabled. A project
