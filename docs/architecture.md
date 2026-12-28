@@ -15,7 +15,7 @@ the same local browser pipeline.
 - `src/index.html`: static app shell with left setup sidebar, center viewer, right annotation/export sidebar, legal footer, analytics preferences, and DOM anchors.
 - `src/main.mjs`: bootstrap and dependency wiring.
 - `src/ui/StylerShell.mjs` connects the landing page to the editor, including local examples, theme, language, help, palette selection and zoom.
-- `src/ui/ViewportZoom.mjs` zooms the board from the buttons, scrolling, touch pinches and trackpad gestures, and moves it with the mouse. Scrolling zooms by the same factor as the orbit controls of the 3D view. A running gesture uses a CSS transform. Its result then moves into the scale and scroll position of the viewport.
+- `src/ui/ViewportZoom.mjs` is a free camera with the limits and the wheel step of ECAD Forge. It zooms from the buttons, scrolling, touch pinches and trackpad gestures, and moves the board with the mouse or one finger. The spot below the pointer stays in place at every size. The board is never centered or held at an edge while zooming. A running gesture uses a CSS transform. Its result then moves into the custom properties `--scale`, `--board-x` and `--board-y`, which are relative to the viewport size.
 - `src/ui/StylePresets.mjs` maps each named palette to editable layer settings. Project archives store those ordinary settings so older project files remain compatible.
 - `src/AnalyticsConsent.mjs` gates optional production analytics behind the visitor’s choice.
 - `src/legal/LegalDialogController.mjs` opens standalone legal documents inside the editor. Each page has an independent, lightweight module and stylesheet.
