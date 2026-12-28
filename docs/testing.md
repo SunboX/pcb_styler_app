@@ -40,7 +40,9 @@ a desktop and a phone-sized viewport.
 3. Load a direct board file, select a folder and drop a ZIP. Try an unsupported
    file and recover with a valid board. Check file information and status.
 4. For both formats switch sides, zoom, press the percentage to fit the board,
-   and enter and leave the expanded canvas. Compare Manual and KiCad. In
+   and enter and leave the expanded canvas. Pinch the board on a touch screen
+   and a trackpad. The spot between the fingers stays in place, the page keeps
+   its size and one finger still scrolls. Compare Manual and KiCad. In
    Manual, switch schemes, hide and restore a layer, and edit its colors.
 5. Highlight a component. Add, move and rotate a badge. Check the standalone
    SVG and PNG for the intended colors and labels. Verify transparency outside

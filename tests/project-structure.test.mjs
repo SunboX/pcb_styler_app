@@ -59,6 +59,7 @@ test('required project files exist', async () => {
         'src/ui/ViewMessages.mjs',
         'src/ui/StylerShell.mjs',
         'src/ui/StylePresets.mjs',
+        'src/ui/ViewportZoom.mjs',
         'scripts/sync-legal-pages.mjs',
         'LICENSES/Tabler-MIT.txt',
         'src/demo/NOTICE.md',

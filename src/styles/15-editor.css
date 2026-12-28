@@ -403,6 +403,8 @@ input[type='number'] {
 }
 .viewport {
     overflow: auto;
+    /* One finger scrolls natively, ViewportZoom handles the pinch. */
+    touch-action: pan-x pan-y;
     min-width: 0;
     min-height: 0;
     display: grid;
@@ -416,7 +418,8 @@ input[type='number'] {
 .pcb-canvas {
     min-width: 0;
     min-height: 0;
-    padding: 1rem;
+    /* Scaling the padding too keeps layout and gesture transform identical. */
+    padding: calc(1rem * var(--scale, 1));
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
@@ -553,7 +556,7 @@ input[type='number'] {
         padding: 0.22rem;
     }
     .pcb-canvas {
-        padding: 0.3rem;
+        padding: calc(0.3rem * var(--scale, 1));
     }
     .file-status p {
         display: none;
