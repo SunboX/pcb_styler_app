@@ -67,7 +67,7 @@ test('A 3D color update leaves component finishes alone and colors covered coppe
     assert.notEqual(palette.coveredTrackColor, palette.coveredFillColor)
 })
 
-test('Switching schemes recolors the laminate, all outlines and drill details without touching plating', () => {
+test('Switching schemes recolors the laminate and drills without adding outlines or changing plating', () => {
     const shape = { widthMil: 120, heightMil: 80, thicknessMil: 60 }
     const detail = {
         vias: [
@@ -87,10 +87,6 @@ test('Switching schemes recolors the laminate, all outlines and drill details wi
             board,
             detail
         })
-        const outline = PcbScene3dRuntimeBoardMeshes.buildBoardOutline(THREE, {
-            board,
-            detail
-        })
         const drills = PcbScene3dDrillVoidFactory.buildGroup(
             THREE,
             detail,
@@ -99,15 +95,15 @@ test('Switching schemes recolors the laminate, all outlines and drill details wi
             undefined,
             { enabled: true, board }
         )
-        const scene = new THREE.Group().add(body, outline, drills)
+        const scene = new THREE.Group().add(body, drills)
         const pieces = contours.length ? body.children : [body]
-        const loops = contours.length ? outline.children : [outline]
         const plated = pieces.map((piece) => piece.material[2].color.clone())
         for (const style of [
             { surface: '#142738', edge: '#526680' },
             { surface: '#0e302b', edge: '#77a690' }
         ]) {
             StudioAppearance.paint(scene, style)
+            assert.equal(scene.getObjectByProperty('isLine', true), undefined)
             const mask = new THREE.Color(style.surface)
             const core = new THREE.Color(style.edge)
             for (const [index, piece] of pieces.entries()) {
@@ -118,7 +114,6 @@ test('Switching schemes recolors the laminate, all outlines and drill details wi
                 assert.ok(
                     materials[3].color.equals(core.clone().multiplyScalar(0.3))
                 )
-                assert.ok(loops[index].material.color.equals(core))
                 const taper = piece.getObjectByName('solder-mask-taper')
                 assert.ok(taper.material.color.equals(mask))
             }
@@ -130,6 +125,9 @@ test('Switching schemes recolors the laminate, all outlines and drill details wi
 
 test('Board repaint skips component subtrees and unrelated line loops', () => {
     const scene = new THREE.Scene()
+    const body = PcbScene3dRuntimeBoardMeshes.buildBoardMesh(THREE, {
+        board: { widthMil: 100, heightMil: 80, thicknessMil: 60 }
+    })
     const via = new THREE.Mesh()
     via.name = 'mask-covered-via'
     const component = new THREE.Group()
@@ -138,7 +136,7 @@ test('Board repaint skips component subtrees and unrelated line loops', () => {
     part.material = via.material.clone()
     const guide = new THREE.LineLoop()
     component.add(part)
-    scene.add(via, component, guide)
+    scene.add(body, via, component, guide)
     StudioAppearance.paint(scene, StudioControls.palettes.jade)
     assert.equal(via.material.color.getHexString(), '0e302b')
     assert.equal(part.material.color.getHexString(), 'ffffff')

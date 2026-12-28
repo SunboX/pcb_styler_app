@@ -73,6 +73,9 @@ a desktop and a phone-sized viewport.
 - Zoom in on a cut edge and set a neutral substrate color. Change the mask
   and then a nearby covered pour, one at a time. The adjacent edge should
   pick up the color while the center of the core stays neutral.
+- View the Altium demo at an angle against a dark background with a pale
+  substrate. Check both edges of the cut wall for a bright line in the
+  preview and PNG. Turn the board over and check the white print is intact.
 - Turn off **Show solder** on both examples and inspect the exposed pads and
   component terminals. Check the PNG. Hide and restore components, change the
   preset and reopen the ZIP. Solder must remain off until enabled. A project

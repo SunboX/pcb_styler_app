@@ -67,6 +67,8 @@ or analytics consent.
    substrate to each scheme and refresh all exposed edges. Where available,
    copy Altium material colors from the original board. Tint cut edges
    from the nearby mask and covered pours while preserving the core color.
+   In the 3D view and PNG, keep the perimeter free of added strokes and
+   show only the silkscreen on the side facing the camera.
 3. Update brightness, direction, elevation, warmth, shadow strength and
    softness without resetting the camera. Allow disabling shadows.
 4. Keep renderer, helpers and workers on the app origin. Do not fetch

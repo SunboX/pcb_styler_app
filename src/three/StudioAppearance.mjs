@@ -36,18 +36,6 @@ export class StudioAppearance {
         for (const child of node.children) StudioAppearance.paint(child, style)
     }
 
-    /** Single-piece outlines are unnamed siblings of the generated board body. */
-    static #isBoardOutline(mesh) {
-        return (
-            mesh.isLineLoop &&
-            (mesh.name.startsWith('board-contour-outline-') ||
-                (!mesh.name &&
-                    mesh.parent?.children.some(
-                        (child) => child.userData?.scene3dBoardFaceMaterial
-                    )))
-        )
-    }
-
     /** Recolor generated substrate, mask and covered copper without changing exposed metal. */
     static #paintMesh(mesh, style) {
         const material = mesh.material
@@ -71,8 +59,6 @@ export class StudioAppearance {
         ) {
             // Drill interiors use the board surface tint and retain their vertex shading.
             material.color.set(style.surface)
-        } else if (StudioAppearance.#isBoardOutline(mesh)) {
-            material.color.set(style.edge)
         } else if (mesh.name.startsWith('mask-covered-copper-')) {
             // The viewer mirrors the underside relief group around its X axis.
             const copper =
