@@ -9,7 +9,7 @@ for ECAD Forge from package dimensions and pad positions. They illustrate the
 RP2040 assembly and are unsuitable for mechanical clearance checks. R1 is
 marked DNF in the design. The NodeMCU board includes its own STEP models.
 
-Three of these STEP models were changed for ECAD Forge and PCB Styler on
-2026-12-28. The USB socket, the ESP-12 module with the marking on its shield,
-and the LEDs now have the colors of the real parts. The LED on the module also
-has solder joints. The layout and the electrical data are unchanged.
+These STEP models were changed for ECAD Forge and PCB Styler on 2026-12-28.
+All parts except the pin headers now have the colors and markings of the real
+parts, drawn after photos. The LED on the module also has solder joints. The
+layout and the electrical data are unchanged.

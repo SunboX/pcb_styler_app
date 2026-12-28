@@ -103,6 +103,18 @@ test('NodeMCU retains local STEP payloads for all embedded placements', async ()
     const faces = meshes.flatMap((mesh) => mesh.brep_faces)
     assert.ok(faces.every((face) => face.color))
     assert.equal(new Set(faces.map((face) => String(face.color))).size, 3)
+
+    // The USB chip shows leads, housing, first pin, and marking.
+    const chip = scene.externalPlacements.find(({ externalModel }) =>
+        /SOP-16/u.test(externalModel.name)
+    )
+    const step = await ReadStepFile(
+        new TextEncoder().encode(chip.externalModel.payloadText)
+    )
+    const tones = step.meshes.flatMap((mesh) =>
+        mesh.brep_faces.map((face) => String(face.color))
+    )
+    assert.equal(new Set(tones).size, 4)
 })
 
 test('Inverted lines on the underside have room for the full letters below a separator', async () => {
