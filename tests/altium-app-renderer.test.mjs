@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AltiumPcbSvgRenderer } from '../src/ui/AltiumPcbSvgRenderer.mjs'
+import { BoardSvgRenderer } from '../src/ui/BoardSvgRenderer.mjs'
 import {
     createAltiumBoard,
     createTwoSidedAltiumBoard
@@ -43,6 +44,38 @@ test('AltiumPcbSvgRenderer applies the shared render palette', () => {
     )
     assert.match(markup, /class="[^"]*pcb-fill[^"]*"(?=[^>]*fill="#556677")/u)
     assert.match(markup, /class="pcb-pad__hole"[^>]*fill="#000000"/u)
+})
+
+test('Altium board fill stays stroke-free and only Edge.Cuts draws the rounded outline', () => {
+    const board = createTwoSidedAltiumBoard()
+    for (const [renderPreset, edgeCuts, width] of [
+        ['manual', {}, 18],
+        ['manual', { borderWidth: 3 }, 3],
+        ['manual', { borderWidth: 0 }, 0],
+        ['manual', { visible: false }, 18],
+        ['kicad', {}, 4],
+        ['altium', {}, 4]
+    ]) {
+        const svg = BoardSvgRenderer.standaloneSvg(
+            AltiumPcbSvgRenderer.render(board, {
+                side: 'back',
+                renderPreset,
+                layerStyles: { edgeCuts }
+            })
+        )
+        const paths = svg.match(/<path class="board-outline\b[^>]*>/gu)
+        assert.equal(paths.length, 2)
+        const [fill, edge] = paths
+        assert.match(fill, /\sstroke="none"/u)
+        assert.match(fill, /style="[^"]*stroke: none/u)
+        assert.match(edge, /\sfill="none"/u)
+        assert.match(edge, /\sstroke-linejoin="round"/u)
+        assert.ok(edge.includes(` stroke-width="${width}"`))
+        assert.equal(
+            edge.includes('display="none"'),
+            edgeCuts.visible === false
+        )
+    }
 })
 
 test('AltiumPcbSvgRenderer emits browser-authoritative paint styles', () => {

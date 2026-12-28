@@ -50,6 +50,9 @@ a desktop and a phone-sized viewport.
    not highlight a component.
    Compare Manual, KiCad and Altium. In
    Manual, switch schemes, hide and restore a layer, and edit its colors.
+   On the back of NodeMCU ESP12, zoom into the top notch. Check that the
+   rounded corners have no grey spikes and hiding Edge.Cuts removes the
+   entire outline while the board fill remains visible.
 5. Highlight a component. Add, move and rotate a badge. Check the standalone
    SVG and PNG for the intended colors and labels. Verify transparency outside
    the PCB. Export and reopen a Project ZIP and compare the restored settings.

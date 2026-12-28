@@ -193,7 +193,12 @@ export class PcbPreviewStyles {
                 return { fill: theme.background, stroke: theme.edge }
             case 'board-outline':
                 return classes.includes('board-outline--stroke')
-                    ? { fill: 'none', stroke: theme.edge, 'stroke-width': 4 }
+                    ? {
+                          fill: 'none',
+                          stroke: theme.edge,
+                          'stroke-width': 4,
+                          'stroke-linejoin': 'round'
+                      }
                     : { fill: theme.background, stroke: 'none' }
             case 'pcb-polygon':
                 // Altium polygon boundaries include all clearances. Filled

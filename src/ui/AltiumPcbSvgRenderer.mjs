@@ -26,6 +26,7 @@ import { wrapAltiumMarkup } from './AltiumSvgSceneWrapper.mjs'
 import { PcbSvgRendererDecorator } from './PcbSvgRendererDecorator.mjs'
 
 const altiumMilsPerMillimeter = 1000 / 25.4
+const defaultOutlineWidthMil = 18
 
 /**
  * Applies PCB Styler presentation features to Altium toolkit SVG output.
@@ -125,19 +126,26 @@ export class AltiumPcbSvgRenderer {
 const altiumLayerRules = [
     {
         classNames: ['board-outline'],
-        skipClassNames: ['board-outline--stroke'],
-        styleKey: 'board',
-        fill: true,
-        stroke: false
-    },
-    {
-        classNames: ['board-outline--stroke'],
+        /** Paint the board below the artwork and its edge only above it. */
         apply(tag, styles, helpers) {
-            return helpers.applySvgStyle(tag, styles.edgeCuts, {
-                fill: false,
-                stroke: true,
-                forceFill: 'none'
-            })
+            if (!helpers.hasClass(tag, 'board-outline--stroke')) {
+                // A second stroke would show through at sharp joins and
+                // remain visible even when Edge.Cuts is hidden.
+                return helpers.applySvgStyle(
+                    tag,
+                    { ...styles.board, borderColor: 'none', borderWidth: null },
+                    { fill: true, stroke: true }
+                )
+            }
+            const edge = styles.edgeCuts
+            return helpers.applySvgStyle(
+                helpers.setAttribute(tag, 'stroke-linejoin', 'round'),
+                {
+                    ...edge,
+                    borderWidth: edge.borderWidth ?? defaultOutlineWidthMil
+                },
+                { stroke: true, forceFill: 'none' }
+            )
         }
     },
     {

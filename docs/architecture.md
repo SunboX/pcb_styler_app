@@ -63,6 +63,11 @@ for hit areas and highlight overlays. Altium source bytes are retained in state
 so portable PCB Styler project ZIP export can preserve the `.PcbDoc` alongside
 the same JSON UI settings used for KiCad projects.
 
+Altium uses two paths for the same board shape. The lower path paints
+only the fill. The upper path draws Edge.Cuts with round joins. The SVG
+stores the join and width so the editor, SVG and PNG share one outline.
+Manual mode defaults to 18 mil and both editor presets use 4 mil.
+
 Both render paths omit redundant semantic JSON sidecars. The KiCad adapter
 keeps one copy of each XML pad number. Before SVG or PNG export, the Altium
 scene loses its HTML wrapper and receives the SVG namespace. This also applies

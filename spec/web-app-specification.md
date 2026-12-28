@@ -44,7 +44,9 @@ or analytics consent.
    Preserve manual colors when switching.
 2. Use an eye control for layer visibility. Offer fill color, opacity,
    border color and width where applicable. Keep pad and via drill controls
-   separate. Reflect changes in the preview and exported images.
+   separate. Reflect changes in the preview and exported images. In 2D,
+   only Edge.Cuts draws the board contour. Hiding it leaves the board
+   fill intact and removes the entire stroke in preview, SVG and PNG.
 3. On desktop, place style controls to the left of the board and annotations
    and exports to its right. On smaller screens keep the board and all
    controls reachable. Show component details on hover. Clicking a component
