@@ -27,8 +27,10 @@ or analytics consent.
    selection without requiring a page reload.
 4. Provide **Front**, **Back**, zoom out, zoom in, fit and a full-canvas
    toggle. The reverse side must reflect the board's physical orientation.
-   Fit returns the board to its initial framing. Viewport zoom does not
-   change the board geometry or exported drawing.
+   Fit returns the board to its initial framing. A pinch with two fingers or
+   on a trackpad zooms the board around that point, not the page. One finger
+   scrolls. Viewport zoom does not change the board geometry or exported
+   drawing.
 
 ## 3. Style and annotate
 
