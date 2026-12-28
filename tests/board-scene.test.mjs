@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { ReadStepFile } from 'trislate'
 import { BoardFileLoader } from '../src/core/BoardFileLoader.mjs'
 import { BoardScene } from '../src/three/BoardScene.mjs'
 
@@ -92,6 +93,16 @@ test('NodeMCU retains local STEP payloads for all embedded placements', async ()
         assert.equal(externalModel.format, 'step')
         assert.match(externalModel.payloadText, /ISO-10303-21/u)
     }
+    // Every face of the USB socket has its own color: shell, insulator, or contact.
+    const socket = scene.externalPlacements.find(({ externalModel }) =>
+        /USB/u.test(externalModel.name)
+    )
+    const { meshes } = await ReadStepFile(
+        new TextEncoder().encode(socket.externalModel.payloadText)
+    )
+    const faces = meshes.flatMap((mesh) => mesh.brep_faces)
+    assert.ok(faces.every((face) => face.color))
+    assert.equal(new Set(faces.map((face) => String(face.color))).size, 3)
 })
 
 test('Inverted lines on the underside have room for the full letters below a separator', async () => {
