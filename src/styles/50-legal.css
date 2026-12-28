@@ -1,0 +1,229 @@
+/* SPDX-FileCopyrightText: 2026 André Fiedler
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Independent of the workspace so the legal pages remain usable without JS. */
+:root {
+    color-scheme: light dark;
+    --page: light-dark(#f6f8fb, #0c111a);
+    --paper: light-dark(#fff, #101721);
+    --tint: light-dark(#f6f8fb, #192330);
+    --ink: light-dark(#0b1528, #f1f5fb);
+    --muted: light-dark(#506078, #a9b5c7);
+    --border: light-dark(#d6dde7, #303b4b);
+    --accent: light-dark(#b94104, #ff8b45);
+    --active: light-dark(#fff0e6, #392519);
+    color: var(--ink);
+    background-color: var(--page);
+    font:
+        1rem/1.65 -apple-system,
+        BlinkMacSystemFont,
+        'Inter',
+        'Segoe UI',
+        system-ui,
+        sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: anywhere;
+}
+:root[data-theme='dark'] {
+    color-scheme: dark;
+}
+:root[data-theme='light'] {
+    color-scheme: light;
+}
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+}
+header,
+main,
+footer {
+    width: min(100%, 54rem);
+    margin-inline: auto;
+    padding: 1.5rem clamp(1.25rem, 5vw, 3.5rem);
+}
+header,
+nav,
+.legal-brand,
+[data-legal-language-controls]:not([hidden]) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+header {
+    justify-content: space-between;
+}
+.legal-brand {
+    gap: 0.6rem;
+    color: inherit;
+    text-decoration: none;
+    font-weight: 720;
+    font-size: 1.45rem;
+    letter-spacing: -0.045em;
+}
+[data-legal-language-controls] {
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    gap: 0;
+    background: var(--paper);
+    padding: 0.18rem;
+}
+[data-legal-language-controls]:not([hidden]) {
+    gap: 0;
+}
+button {
+    appearance: none;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 550;
+    color: var(--muted);
+    padding: 0.4rem 0.8rem;
+    min-height: 2.4rem;
+    background: transparent;
+    border-radius: 0.35rem;
+    border: none;
+    cursor: pointer;
+}
+button[aria-pressed='true'] {
+    background: var(--active);
+    color: var(--accent);
+}
+main {
+    padding-block: clamp(1.3rem, 5vw, 3rem);
+    background-color: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 0.8rem;
+}
+a {
+    color: var(--accent);
+    text-underline-offset: 0.21em;
+}
+a:focus-visible,
+button:focus-visible,
+a:hover,
+button:hover {
+    outline: none;
+    text-decoration: underline 2px;
+    text-underline-offset: 0.21em;
+}
+h1,
+h2 {
+    text-wrap: balance;
+    line-height: 1.22;
+    margin: 0;
+    letter-spacing: -0.03em;
+}
+h1 {
+    font-size: clamp(1.85rem, 5vw, 2.35rem);
+}
+h2 {
+    font-size: 1.3rem;
+    margin-block: 1.85rem 0.65rem;
+}
+p {
+    margin-block: 0.6rem;
+}
+address {
+    margin-block: 0.85rem;
+    font-style: normal;
+    padding: 1.1rem 1.3rem;
+    background-color: var(--tint);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 0.45rem 0.45rem 0;
+}
+.legal-date,
+footer {
+    font-size: 0.9rem;
+    color: var(--muted);
+}
+.skip-link {
+    position: absolute;
+    top: -6rem;
+    left: 1rem;
+    padding: 0.5rem;
+    background: var(--paper);
+}
+.skip-link:focus {
+    top: 0.5rem;
+}
+nav {
+    align-items: baseline;
+    gap: 0.55rem 1.4rem;
+}
+nav a {
+    color: var(--muted);
+    text-decoration: none;
+}
+nav [aria-current='page'] {
+    color: var(--accent);
+    font-weight: 650;
+}
+span[data-legal-copy]:not([hidden])
+    + span[data-legal-copy]:not([hidden])::before {
+    content: ' / ';
+}
+@media (max-width: 54rem) {
+    main {
+        border-radius: 0;
+        border-inline: none;
+    }
+}
+@media screen {
+    :root[data-embedded] {
+        background-color: var(--paper);
+    }
+    [data-embedded] header {
+        padding-block: 1rem 0.25rem;
+        justify-content: flex-end;
+    }
+    [data-embedded] main {
+        border: none;
+        padding-block: 0.25rem 0.75rem;
+    }
+    [data-embedded] .legal-brand {
+        display: none;
+    }
+    [data-embedded] h1 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    [data-embedded] section h2:first-child {
+        margin-top: 1rem;
+    }
+    [data-embedded] footer {
+        border-top: 1px solid var(--border);
+    }
+}
+@media print {
+    :root,
+    main,
+    address {
+        color-scheme: light;
+        color: #000;
+        background: #fff;
+    }
+    header,
+    footer,
+    .skip-link {
+        display: none;
+    }
+    main {
+        padding: 0;
+        max-width: none;
+        border: none;
+    }
+    a {
+        color: inherit;
+    }
+    h2 {
+        break-after: avoid;
+    }
+    address {
+        break-inside: avoid;
+    }
+}

@@ -4,53 +4,67 @@
 import express from 'express'
 import path from 'node:path'
 import { readFile } from 'node:fs/promises'
+import { BrowserBundle } from './BrowserBundle.mjs'
 import { ServerAssetVersioner } from './ServerAssetVersioner.mjs'
 
 const noStoreCacheControl = 'no-store, no-cache, must-revalidate, max-age=0'
 
 /**
  * Creates the local development HTTP app.
- * @param {{ projectRoot: string, staticRoot: string, vendorRoot: string }} options
+ * @param {{ projectRoot: string, staticRoot: string }} options
  * @returns {import('express').Express}
  */
 export function createLocalAssetApp(options) {
     const projectRoot = path.resolve(String(options?.projectRoot || ''))
     const staticRoot = path.resolve(String(options?.staticRoot || ''))
-    const vendorRoot = path.resolve(String(options?.vendorRoot || ''))
+    let modules
     const app = express()
 
     app.use(express.json({ limit: '1mb' }))
-    app.get(['/', '/index.html'], (_req, res, next) =>
-        serveVersionedIndex(projectRoot, staticRoot, res, next)
-    )
-    app.get(/.*\.(?:mjs|js)$/u, async (req, res, next) => {
+    app.get('/licenses.txt', async (_req, res) => {
+        sendNoStore(
+            res,
+            'text/plain',
+            await BrowserBundle.licenses(projectRoot)
+        )
+    })
+    app.get(/^\/(?:.*\.(?:html|css))?$/u, async (req, res, next) => {
+        const url = req.path === '/' ? '/index.html' : req.path
+        const file = path.resolve(staticRoot, '.' + url)
+        if (!file.startsWith(staticRoot + path.sep)) {
+            return res.sendStatus(404)
+        }
         try {
-            const modulePath = resolveBrowserModulePath(
-                staticRoot,
-                vendorRoot,
-                req.path
-            )
-            if (!modulePath) {
-                res.status(404).send('Not Found')
-                return
-            }
-
             const version = await readAppVersion(projectRoot)
-            const source = await readFile(modulePath, 'utf8')
+            const source = await readFile(file, 'utf8')
+            if (file.endsWith('.css')) {
+                return sendNoStore(
+                    res,
+                    'text/css',
+                    ServerAssetVersioner.rewriteStylesheet(source, version)
+                )
+            }
             sendNoStore(
                 res,
-                'application/javascript',
-                ServerAssetVersioner.rewriteJavaScriptModule(source, version)
+                'html',
+                ServerAssetVersioner.rewriteHtmlDocument(source, version)
             )
         } catch (error) {
-            if (error.code === 'ENOENT') {
-                res.status(404).send('Not Found')
-                return
-            }
+            if (error.code === 'ENOENT') return res.sendStatus(404)
             next(error)
         }
     })
-    app.use('/node_modules', setNoStoreHeader, express.static(vendorRoot))
+    app.get(/.*\.(?:mjs|js)$/u, async (req, res) => {
+        // Refresh entry modules on page reload. Chunks and worker requests share
+        // their entry's in-memory build, so edits never require a server restart.
+        if (!modules || req.path.endsWith('/main.mjs')) {
+            const version = await readAppVersion(projectRoot)
+            modules = BrowserBundle.create(staticRoot, version)
+        }
+        const file = (await modules).get(req.path)
+        if (!file) return res.sendStatus(404)
+        sendNoStore(res, 'application/javascript', Buffer.from(file))
+    })
     app.use(setNoStoreHeader, express.static(staticRoot, { extensions: [] }))
 
     app.get('/api/health', (_req, res) => {
@@ -63,41 +77,7 @@ export function createLocalAssetApp(options) {
         res.json({ version })
     })
 
-    app.use((req, res, next) => {
-        const hasFileExtension = /.[a-z0-9]+$/i.test(req.path)
-        if (hasFileExtension) {
-            res.status(404).send('Not Found')
-            return
-        }
-        serveVersionedIndex(projectRoot, staticRoot, res, next)
-    })
-
     return app
-}
-
-/**
- * Serves the browser shell with versioned asset URLs.
- * @param {string} projectRoot
- * @param {string} staticRoot
- * @param {object} res
- * @param {(error?: unknown) => void} next
- * @returns {Promise<void>}
- */
-async function serveVersionedIndex(projectRoot, staticRoot, res, next) {
-    try {
-        const version = await readAppVersion(projectRoot)
-        const source = await readFile(
-            path.join(staticRoot, 'index.html'),
-            'utf8'
-        )
-        sendNoStore(
-            res,
-            'html',
-            ServerAssetVersioner.rewriteHtmlDocument(source, version)
-        )
-    } catch (error) {
-        next(error)
-    }
 }
 
 /**
@@ -141,56 +121,10 @@ function setNoStoreHeader(_req, res, next) {
  * Sends a no-store response body.
  * @param {object} res
  * @param {string} type
- * @param {string} body
+ * @param {string | Buffer} body
  * @returns {void}
  */
 function sendNoStore(res, type, body) {
     res.setHeader('Cache-Control', noStoreCacheControl)
     res.type(type).send(body)
-}
-
-/**
- * Resolves a browser JavaScript request inside app or vendor roots.
- * @param {string} staticRoot
- * @param {string} vendorRoot
- * @param {string} requestPath
- * @returns {string | null}
- */
-function resolveBrowserModulePath(staticRoot, vendorRoot, requestPath) {
-    const relativePath = normalizeRequestPath(requestPath)
-    const nodeModulesPrefix = 'node_modules/'
-
-    if (relativePath.startsWith(nodeModulesPrefix)) {
-        return resolveInsideRoot(
-            vendorRoot,
-            relativePath.slice(nodeModulesPrefix.length)
-        )
-    }
-
-    return resolveInsideRoot(staticRoot, relativePath)
-}
-
-/**
- * Normalizes an HTTP request path to a relative filesystem path.
- * @param {string} requestPath
- * @returns {string}
- */
-function normalizeRequestPath(requestPath) {
-    return path.normalize(String(requestPath || '')).replace(/^\/+/u, '')
-}
-
-/**
- * Resolves a relative path inside one filesystem root.
- * @param {string} root
- * @param {string} relativePath
- * @returns {string | null}
- */
-function resolveInsideRoot(root, relativePath) {
-    const rootPath = path.resolve(String(root || ''))
-    const normalizedRelativePath = path
-        .normalize(String(relativePath || ''))
-        .replace(/^[/\\]+/u, '')
-    const filePath = path.resolve(rootPath, normalizedRelativePath)
-
-    return filePath.startsWith(rootPath + path.sep) ? filePath : null
 }

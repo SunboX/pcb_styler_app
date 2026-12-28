@@ -58,6 +58,22 @@ export class BoardSvgRenderer {
     }
 
     /**
+     * Converts the scoped HTML Altium scene to a standalone SVG image for
+     * downloads, WebMCP and the browser's PNG decoder. KiCad already emits SVG.
+     * @param {string} markup
+     * @returns {string}
+     */
+    static standaloneSvg(markup) {
+        const wrapper = '<div class="altium-output">'
+        if (!markup.startsWith(wrapper)) return markup
+        const svg = markup.slice(wrapper.length, -'</div>'.length)
+        return svg.replace(
+            /^<svg\b(?![^>]*\sxmlns=)/u,
+            '<svg xmlns="http://www.w3.org/2000/svg"'
+        )
+    }
+
+    /**
      * Returns true for normalized Altium PCB models.
      * @param {object | null} board
      * @returns {boolean}
@@ -128,7 +144,10 @@ function ensureRenderWorker() {
     if (renderWorker) return renderWorker
 
     renderWorker = new Worker(
-        new URL('../render-worker.mjs', import.meta.url),
+        new URL(
+            import.meta.renderWorker || '../render-worker.mjs',
+            import.meta.url
+        ),
         {
             type: 'module'
         }

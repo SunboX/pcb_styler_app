@@ -2,18 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { strFromU8, unzipSync } from 'fflate'
 import { ProjectArchive } from '../src/core/ProjectArchive.mjs'
 
-const fixtureUrl = new URL(
-    '../../kicad-toolkit/tests/fixtures/minimal.kicad_pcb',
-    import.meta.url
-)
-
-test('ProjectArchive exports PCB source and settings JSON in a ZIP', async () => {
-    const boardSource = await readFile(fixtureUrl, 'utf8')
+test('ProjectArchive exports PCB source and settings JSON in a ZIP', () => {
+    const boardSource = '(kicad_pcb (version 20240108) (generator pcb_styler))'
     const archive = ProjectArchive.create({
         sourceFileName: 'Nested/minimal.kicad_pcb',
         boardSource,

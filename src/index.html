@@ -16,45 +16,454 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         <link rel="canonical" href="https://pcb-styler.app/" />
         <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <script type="importmap">
-            {
-                "imports": {
-                    "kicad-toolkit": "/node_modules/kicad-toolkit/src/index.mjs",
-                    "kicad-toolkit/parser": "/node_modules/kicad-toolkit/src/parser.mjs",
-                    "kicad-toolkit/renderers": "/node_modules/kicad-toolkit/src/renderers.mjs",
-                    "altium-toolkit/parser": "/node_modules/altium-toolkit/src/parser.mjs",
-                    "altium-toolkit/renderers": "/node_modules/altium-toolkit/src/renderers.mjs",
-                    "fflate": "/node_modules/fflate/esm/browser.js"
-                }
-            }
+        <link rel="preload" href="/demo/copper.webp" as="image" />
+        <script>
+            try {
+                const saved = localStorage.getItem('pcb-styler.theme')
+                document.documentElement.dataset.theme = [
+                    'light',
+                    'dark'
+                ].includes(saved)
+                    ? saved
+                    : matchMedia('(prefers-color-scheme: dark)').matches
+                      ? 'dark'
+                      : 'light'
+                document.documentElement.lang =
+                    localStorage.getItem('pcb-styler.locale') ||
+                    (navigator.language.startsWith('de') ? 'de' : 'en')
+            } catch {}
         </script>
         <link rel="stylesheet" href="/style.css" />
     </head>
     <body>
+        <!-- Tabler Icons, MIT. See LICENSES/Tabler-MIT.txt -->
+        <svg
+            aria-hidden="true"
+            class="sprite"
+            xmlns="http://www.w3.org/2000/svg"
+            width="0"
+            height="0"
+        >
+            <defs>
+                <symbol id="i-folder" viewBox="0 0 24 24">
+                    <path
+                        d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"
+                    />
+                </symbol>
+                <symbol id="i-help-circle" viewBox="0 0 24 24">
+                    <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
+                    <path d="M12 16v.01" />
+                    <path
+                        d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"
+                    />
+                </symbol>
+                <symbol id="i-moon" viewBox="0 0 24 24">
+                    <path
+                        d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"
+                    />
+                </symbol>
+                <symbol id="i-sun" viewBox="0 0 24 24">
+                    <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                    <path
+                        d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"
+                    />
+                </symbol>
+                <symbol id="i-world" viewBox="0 0 24 24">
+                    <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
+                    <path d="M3.6 9h16.8" />
+                    <path d="M3.6 15h16.8" />
+                    <path d="M11.5 3a17 17 0 0 0 0 18" />
+                    <path d="M12.5 3a17 17 0 0 1 0 18" />
+                </symbol>
+                <symbol id="i-chevron-down" viewBox="0 0 24 24">
+                    <path d="M6 9l6 6l6 -6" />
+                </symbol>
+                <symbol id="i-file" viewBox="0 0 24 24">
+                    <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+                    <path
+                        d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"
+                    />
+                </symbol>
+                <symbol id="i-cpu" viewBox="0 0 24 24">
+                    <path
+                        d="M5 6a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1l0 -12"
+                    />
+                    <path d="M9 9h6v6h-6l0 -6" />
+                    <path d="M3 10h2" />
+                    <path d="M3 14h2" />
+                    <path d="M10 3v2" />
+                    <path d="M14 3v2" />
+                    <path d="M21 10h-2" />
+                    <path d="M21 14h-2" />
+                    <path d="M14 21v-2" />
+                    <path d="M10 21v-2" />
+                </symbol>
+                <symbol id="i-chevron-right" viewBox="0 0 24 24">
+                    <path d="M9 6l6 6l-6 6" />
+                </symbol>
+                <symbol id="i-circuit-cell" viewBox="0 0 24 24">
+                    <path d="M2 12h8" />
+                    <path d="M14 12h8" />
+                    <path d="M10 5v14" />
+                    <path d="M14 9v6" />
+                </symbol>
+                <symbol id="i-color-swatch" viewBox="0 0 24 24">
+                    <path
+                        d="M19 3h-4a2 2 0 0 0 -2 2v12a4 4 0 0 0 8 0v-12a2 2 0 0 0 -2 -2"
+                    />
+                    <path
+                        d="M13 7.35l-2 -2a2 2 0 0 0 -2.828 0l-2.828 2.828a2 2 0 0 0 0 2.828l9 9"
+                    />
+                    <path d="M7.3 13h-2.3a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h12" />
+                    <path d="M17 17l0 .01" />
+                </symbol>
+                <symbol id="i-minus" viewBox="0 0 24 24">
+                    <path d="M5 12l14 0" />
+                </symbol>
+                <symbol id="i-plus" viewBox="0 0 24 24">
+                    <path d="M12 5l0 14" />
+                    <path d="M5 12l14 0" />
+                </symbol>
+                <symbol id="i-maximize" viewBox="0 0 24 24">
+                    <path d="M4 8v-2a2 2 0 0 1 2 -2h2" />
+                    <path d="M4 16v2a2 2 0 0 0 2 2h2" />
+                    <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+                    <path d="M16 20h2a2 2 0 0 0 2 -2v-2" />
+                </symbol>
+                <symbol id="i-minimize" viewBox="0 0 24 24">
+                    <path d="M15 19v-2a2 2 0 0 1 2 -2h2" />
+                    <path d="M15 5v2a2 2 0 0 0 2 2h2" />
+                    <path d="M5 15h2a2 2 0 0 1 2 2v2" />
+                    <path d="M5 9h2a2 2 0 0 0 2 -2v-2" />
+                </symbol>
+                <symbol id="i-download" viewBox="0 0 24 24">
+                    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
+                    <path d="M7 11l5 5l5 -5" />
+                    <path d="M12 4l0 12" />
+                </symbol>
+                <symbol id="i-file-zip" viewBox="0 0 24 24">
+                    <path
+                        d="M6 20.735a2 2 0 0 1 -1 -1.735v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-1"
+                    />
+                    <path
+                        d="M11 17a2 2 0 0 1 2 2v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-2a2 2 0 0 1 2 -2"
+                    />
+                    <path d="M11 5l-1 0" />
+                    <path d="M13 7l-1 0" />
+                    <path d="M11 9l-1 0" />
+                    <path d="M13 11l-1 0" />
+                    <path d="M11 13l-1 0" />
+                    <path d="M13 15l-1 0" />
+                </symbol>
+                <symbol id="i-lock" viewBox="0 0 24 24">
+                    <path
+                        d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6"
+                    />
+                    <path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" />
+                    <path d="M8 11v-4a4 4 0 1 1 8 0v4" />
+                </symbol>
+                <symbol id="i-mail" viewBox="0 0 24 24">
+                    <path
+                        d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"
+                    />
+                    <path d="M3 7l9 6l9 -6" />
+                </symbol>
+                <symbol id="i-brand-github" viewBox="0 0 24 24">
+                    <path
+                        d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"
+                    />
+                </symbol>
+                <symbol id="i-brand-mastodon" viewBox="0 0 24 24">
+                    <path
+                        d="M18.648 15.254c-1.816 1.763 -6.648 1.626 -6.648 1.626a18.262 18.262 0 0 1 -3.288 -.256c1.127 1.985 4.12 2.81 8.982 2.475c-1.945 2.013 -13.598 5.257 -13.668 -7.636l-.026 -1.154c0 -3.036 .023 -4.115 1.352 -5.633c1.671 -1.91 6.648 -1.666 6.648 -1.666s4.977 -.243 6.648 1.667c1.329 1.518 1.352 2.597 1.352 5.633s-.456 4.074 -1.352 4.944"
+                    />
+                    <path
+                        d="M12 11.204v-2.926c0 -1.258 -.895 -2.278 -2 -2.278s-2 1.02 -2 2.278v4.722m4 -4.722c0 -1.258 .895 -2.278 2 -2.278s2 1.02 2 2.278v4.722"
+                    />
+                </symbol>
+                <symbol id="i-x" viewBox="0 0 24 24">
+                    <path d="M18 6l-12 12" />
+                    <path d="M6 6l12 12" />
+                </symbol>
+                <!-- Map the PCB surface, trace and pad colors to the three alternate palettes. -->
+                <filter id="ink-jade" color-interpolation-filters="sRGB">
+                    <feColorMatrix
+                        type="matrix"
+                        values="-0.3271 2.3157 -1.2881 0 0 0.6062 0.3818 0.3229 0 0 0.3210 0.7577 0.0798 0 0 0 0 0 1 0"
+                    />
+                </filter>
+                <filter id="ink-blue" color-interpolation-filters="sRGB">
+                    <feColorMatrix
+                        type="matrix"
+                        values="-0.1744 1.9549 -1.0551 0 0 0.1788 1.3089 -0.3119 0 0 0.8943 -0.5870 1.2719 0 0 0 0 0 1 0"
+                    />
+                </filter>
+                <filter id="ink-graphite" color-interpolation-filters="sRGB">
+                    <feColorMatrix
+                        type="matrix"
+                        values="0.2164 1.4595 -0.5055 0 0 0.2368 1.3719 -0.3806 0 0 0.3208 1.0014 0.0450 0 0 0 0 0 1 0"
+                    />
+                </filter>
+            </defs>
+        </svg>
         <main class="app-shell">
             <header class="topbar">
-                <div class="brand-block">
-                    <p class="eyebrow">KiCad and Altium PCB support</p>
-                    <h1>PCB Styler</h1>
-                </div>
+                <a class="brand" href="/" aria-label="PCB Styler"
+                    ><img src="/favicon.svg" alt="" width="40" height="40" />
+                    <h1>PCB Styler</h1></a
+                >
                 <div class="toolbar">
-                    <label class="button button-primary" for="fileInput"
-                        >Open KiCad, Altium, or Project ZIP</label
+                    <button
+                        type="button"
+                        class="button button-primary editor-only"
+                        data-pick="fileInput"
+                        aria-label="Open file"
+                        data-label-de="Datei öffnen"
                     >
-                    <input
-                        id="fileInput"
-                        class="sr-only"
-                        type="file"
-                        multiple
-                        accept=".kicad_pcb,.PcbDoc,.pcbdoc,.zip"
-                    />
+                        <svg
+                            class="icon i-folder"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-folder" />
+                        </svg>
+                        <span data-de="Datei öffnen">Open file</span>
+                    </button>
+                    <button
+                        id="showHelp"
+                        type="button"
+                        class="tool"
+                        aria-label="Help"
+                        data-label-de="Hilfe"
+                    >
+                        <svg
+                            class="icon i-help-circle"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-help-circle" />
+                        </svg>
+                        <span data-de="Hilfe">Help</span>
+                    </button>
+                    <div class="divider"></div>
+                    <button
+                        id="themeSwitch"
+                        class="tool"
+                        type="button"
+                        aria-label="Toggle dark mode"
+                        data-label-de="Dunkelmodus umschalten"
+                    >
+                        <svg
+                            class="icon i-moon"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-moon" />
+                        </svg>
+                        <svg
+                            class="icon i-sun"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-sun" />
+                        </svg>
+                    </button>
+                    <label class="locale tool"
+                        ><svg
+                            class="icon i-world"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-world" />
+                        </svg>
+                        <span id="languageName">English</span
+                        ><svg
+                            class="icon i-chevron-down"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-chevron-down" /></svg
+                        ><select
+                            id="locale"
+                            aria-label="Language"
+                            data-label-de="Sprache"
+                        >
+                            <option value="de">Deutsch</option>
+                            <option value="en">English</option>
+                        </select></label
+                    >
                 </div>
+                <input
+                    id="fileInput"
+                    type="file"
+                    hidden
+                    multiple
+                    accept=".kicad_pcb,.PcbDoc,.pcbdoc,.zip"
+                />
+                <input
+                    type="file"
+                    id="folderInput"
+                    webkitdirectory
+                    multiple
+                    hidden
+                />
             </header>
-
+            <section class="welcome" id="welcome">
+                <div class="intake">
+                    <h2 data-de="Platine gestalten">Style your PCB</h2>
+                    <p
+                        class="intro"
+                        data-de="Ziehe deine Platine hierher, um Ebenen einzufärben, Bauteile zu markieren und die Ansicht zu exportieren."
+                    >
+                        Drop your board here to style layers, highlight
+                        components and export your drawing.
+                    </p>
+                    <div class="open-actions">
+                        <button
+                            type="button"
+                            data-pick="fileInput"
+                            class="button button-primary"
+                        >
+                            <svg
+                                class="icon i-file"
+                                width="20"
+                                height="20"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-file" />
+                            </svg>
+                            <span data-de="Datei öffnen">Open file</span>
+                        </button>
+                        <button
+                            type="button"
+                            data-pick="folderInput"
+                            class="button button-secondary"
+                        >
+                            <svg
+                                class="icon i-folder"
+                                width="20"
+                                height="20"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-folder" />
+                            </svg>
+                            <span data-de="Ordner öffnen">Open folder</span>
+                        </button>
+                    </div>
+                    <p
+                        class="intake-status"
+                        role="status"
+                        id="intakeStatus"
+                        hidden
+                    ></p>
+                    <div class="examples">
+                        <h3 data-de="Beispielprojekte">Example projects</h3>
+                        <button
+                            class="sample"
+                            data-example="RP2040_minimal.kicad_pcb"
+                            type="button"
+                        >
+                            <span class="sample-icon"
+                                ><svg
+                                    class="icon i-cpu"
+                                    width="20"
+                                    height="20"
+                                    aria-hidden="true"
+                                >
+                                    <use href="#i-cpu" /></svg></span
+                            ><span>RP2040 Minimal<small>KiCad</small></span
+                            ><svg
+                                class="icon i-chevron-right"
+                                width="20"
+                                height="20"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-chevron-right" />
+                            </svg>
+                        </button>
+                        <button
+                            class="sample"
+                            data-example="NODEMCU_ESP12.PcbDoc"
+                            type="button"
+                        >
+                            <span class="sample-icon"
+                                ><svg
+                                    class="icon i-circuit-cell"
+                                    width="20"
+                                    height="20"
+                                    aria-hidden="true"
+                                >
+                                    <use href="#i-circuit-cell" /></svg></span
+                            ><span
+                                >NodeMCU ESP12<small
+                                    >Altium Designer</small
+                                ></span
+                            ><svg
+                                class="icon i-chevron-right"
+                                width="20"
+                                height="20"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-chevron-right" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="art">
+                    <img src="/demo/copper.webp" fetchpriority="high" alt="" />
+                </div>
+                <div
+                    class="swatches"
+                    role="group"
+                    aria-label="Example color scheme"
+                    data-label-de="Farbschema für Beispiele"
+                >
+                    <button
+                        type="button"
+                        data-palette="copper"
+                        aria-pressed="true"
+                    >
+                        <i></i><span data-de="Kupfer">Copper</span>
+                    </button>
+                    <button
+                        type="button"
+                        data-palette="jade"
+                        aria-pressed="false"
+                    >
+                        <i></i><span data-de="Jade">Jade</span>
+                    </button>
+                    <button
+                        type="button"
+                        data-palette="blue"
+                        aria-pressed="false"
+                    >
+                        <i></i><span data-de="Saphir">Sapphire</span>
+                    </button>
+                    <button
+                        type="button"
+                        data-palette="graphite"
+                        aria-pressed="false"
+                    >
+                        <i></i><span data-de="Graphit">Graphite</span>
+                    </button>
+                </div>
+            </section>
             <section class="workspace">
                 <aside class="side-panel">
-                    <section class="control-group" aria-label="Render style">
-                        <span class="panel-label">Render style</span>
+                    <section
+                        class="control-group"
+                        aria-label="Render style"
+                        data-label-de="Darstellung"
+                    >
+                        <h2 class="panel-label" data-de="Darstellung">
+                            Render style
+                        </h2>
                         <div
                             id="renderPresetControls"
                             class="segmented-control"
@@ -63,6 +472,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 type="button"
                                 data-render-preset="manual"
                                 aria-pressed="true"
+                                data-de="Manuell"
                             >
                                 Manual
                             </button>
@@ -74,15 +484,67 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 KiCad
                             </button>
                         </div>
+                        <label class="palette-choice"
+                            ><svg
+                                class="icon i-color-swatch"
+                                width="20"
+                                height="20"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-color-swatch" />
+                            </svg>
+                            <select
+                                id="stylePalette"
+                                aria-label="Color scheme"
+                                data-label-de="Farbschema"
+                            >
+                                <option value="default" data-de="Standard">
+                                    Default
+                                </option>
+                                <option value="copper" data-de="Kupfer">
+                                    Copper
+                                </option>
+                                <option value="jade">Jade</option>
+                                <option value="blue" data-de="Saphir">
+                                    Sapphire
+                                </option>
+                                <option value="graphite" data-de="Graphit">
+                                    Graphite
+                                </option>
+                                <option
+                                    value="custom"
+                                    disabled
+                                    data-de="Eigene Farben"
+                                >
+                                    Custom colors
+                                </option>
+                            </select></label
+                        >
                     </section>
-
-                    <section class="control-group" aria-label="Board side">
-                        <span class="panel-label">Side</span>
+                    <section
+                        class="control-group layers"
+                        aria-label="Layer styles"
+                        data-label-de="Ebenen"
+                    >
+                        <h2 class="panel-label" data-de="Ebenen">Layers</h2>
+                        <div
+                            id="layerColorControls"
+                            class="layer-style-list"
+                        ></div>
+                    </section>
+                </aside>
+                <section
+                    class="viewer-shell"
+                    aria-label="PCB rendering"
+                    data-label-de="Platinenansicht"
+                >
+                    <div class="viewbar">
                         <div class="segmented-control">
                             <button
                                 type="button"
                                 data-side="front"
                                 aria-pressed="true"
+                                data-de="Vorderseite"
                             >
                                 Front
                             </button>
@@ -90,89 +552,142 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 type="button"
                                 data-side="back"
                                 aria-pressed="false"
+                                data-de="Rückseite"
                             >
                                 Back
                             </button>
                         </div>
-                    </section>
-
-                    <section class="control-group" aria-label="Layer styles">
-                        <span class="panel-label">Layers</span>
-                        <div
-                            id="layerColorControls"
-                            class="layer-style-list"
-                        ></div>
-                    </section>
-
-                    <section class="info-block">
-                        <span class="panel-label">Active file</span>
-                        <strong id="activeFileName">No board loaded</strong>
-                    </section>
-
-                    <section
-                        id="boardSummary"
-                        class="summary-grid"
-                        aria-live="polite"
-                    >
-                        <span>Footprints: 0</span><span>Pads: 0</span
-                        ><span>Outline: none</span>
-                    </section>
-
-                    <p id="statusMessage" class="status" aria-live="polite">
-                        Ready.
-                    </p>
-                </aside>
-
-                <section class="viewer-shell" aria-label="PCB rendering">
-                    <div id="pcbCanvas" class="pcb-canvas"></div>
+                        <div class="zoom">
+                            <button
+                                type="button"
+                                id="zoomOut"
+                                aria-label="Zoom out"
+                                data-label-de="Verkleinern"
+                            >
+                                <svg
+                                    class="icon i-minus"
+                                    width="20"
+                                    height="20"
+                                    aria-hidden="true"
+                                >
+                                    <use href="#i-minus" />
+                                </svg>
+                            </button>
+                            <button
+                                type="button"
+                                id="zoomValue"
+                                aria-label="Fit board"
+                                data-label-de="Platine einpassen"
+                            >
+                                100 %
+                            </button>
+                            <button
+                                type="button"
+                                id="zoomIn"
+                                aria-label="Zoom in"
+                                data-label-de="Vergrößern"
+                            >
+                                <svg
+                                    class="icon i-plus"
+                                    width="20"
+                                    height="20"
+                                    aria-hidden="true"
+                                >
+                                    <use href="#i-plus" />
+                                </svg>
+                            </button>
+                        </div>
+                        <button
+                            id="expand"
+                            class="tool"
+                            aria-pressed="false"
+                            aria-label="Expand canvas"
+                            data-label-de="Zeichenfläche maximieren"
+                            type="button"
+                        >
+                            <svg
+                                class="icon i-maximize"
+                                width="20"
+                                height="20"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-maximize" />
+                            </svg>
+                            <svg
+                                class="icon i-minimize"
+                                width="20"
+                                height="20"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-minimize" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="viewport">
+                        <div id="pcbCanvas" class="pcb-canvas"></div>
+                    </div>
                 </section>
-
                 <aside
                     class="action-panel"
                     aria-label="Annotation and export controls"
+                    data-label-de="Anmerkungen und Export"
                 >
                     <section
                         class="control-group"
                         aria-label="Component highlights"
+                        data-label-de="Markierungen"
                     >
-                        <span class="panel-label">Highlights</span>
+                        <h2 class="panel-label" data-de="Markierungen">
+                            Highlights
+                        </h2>
                         <div class="highlight-controls">
-                            <label class="highlight-color-field">
-                                <span>Color</span>
-                                <input
+                            <label class="highlight-color-field"
+                                ><input
                                     id="highlightColorInput"
                                     type="color"
                                     value="#ff3b2b"
                                     disabled
-                                />
-                            </label>
+                                /><span data-de="Akzentfarbe"
+                                    >Color</span
+                                ></label
+                            >
                             <button
                                 id="clearHighlightsButton"
-                                class="button button-secondary button-compact"
                                 type="button"
+                                class="button button-secondary button-compact"
                                 disabled
+                                data-de="Löschen"
                             >
                                 Clear
                             </button>
                         </div>
-                        <span id="highlightSummary" class="highlight-summary"
-                            >No highlighted components</span
-                        >
+                        <span
+                            id="highlightSummary"
+                            class="highlight-summary"
+                        ></span>
                     </section>
-
                     <section class="control-group" aria-label="Badges">
-                        <span class="panel-label">Badges</span>
+                        <h2 class="panel-label">Badges</h2>
                         <button
                             id="addBadgeButton"
-                            class="button button-secondary"
+                            class="button button-primary"
                             type="button"
                             disabled
                         >
-                            Add badge
+                            <svg
+                                class="icon i-plus"
+                                width="20"
+                                height="20"
+                                aria-hidden="true"
+                            >
+                                <use href="#i-plus" />
+                            </svg>
+                            <span data-de="Badge hinzufügen">Add badge</span>
                         </button>
+                        <div id="badgeControls" class="badge-list"></div>
                         <div id="badgeStyleControls" class="badge-style-grid">
                             <label class="badge-style-field">
-                                <span>Text/border</span>
+                                <span data-de="Text/Rahmen">Text/border</span>
                                 <input
                                     type="color"
                                     data-badge-style-field="foregroundColor"
@@ -181,7 +696,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 />
                             </label>
                             <label class="badge-style-field">
-                                <span>Scale</span>
+                                <span data-de="Größe">Scale</span>
                                 <input
                                     type="range"
                                     data-badge-style-field="scale"
@@ -193,7 +708,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 />
                             </label>
                             <label class="badge-style-field">
-                                <span>Shadow color</span>
+                                <span data-de="Schattenfarbe"
+                                    >Shadow color</span
+                                >
                                 <input
                                     type="color"
                                     data-badge-style-field="shadowColor"
@@ -202,7 +719,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 />
                             </label>
                             <label class="badge-style-field">
-                                <span>Shadow</span>
+                                <span data-de="Deckkraft">Shadow</span>
                                 <input
                                     type="range"
                                     data-badge-style-field="shadowOpacity"
@@ -214,7 +731,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 />
                             </label>
                             <label class="badge-style-field">
-                                <span>Blur</span>
+                                <span data-de="Unschärfe">Blur</span>
                                 <input
                                     type="range"
                                     data-badge-style-field="shadowBlur"
@@ -226,7 +743,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 />
                             </label>
                             <label class="badge-style-field">
-                                <span>Offset X</span>
+                                <span data-de="Versatz X">Offset X</span>
                                 <input
                                     type="range"
                                     data-badge-style-field="shadowOffsetX"
@@ -238,7 +755,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 />
                             </label>
                             <label class="badge-style-field">
-                                <span>Offset Y</span>
+                                <span data-de="Versatz Y">Offset Y</span>
                                 <input
                                     type="range"
                                     data-badge-style-field="shadowOffsetY"
@@ -250,11 +767,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 />
                             </label>
                         </div>
-                        <div id="badgeControls" class="badge-list"></div>
                     </section>
-
                     <section class="control-group" aria-label="Export">
-                        <span class="panel-label">Export</span>
+                        <h2 class="panel-label">Export</h2>
                         <div class="button-grid">
                             <button
                                 id="exportSvgButton"
@@ -262,6 +777,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 type="button"
                                 disabled
                             >
+                                <svg
+                                    class="icon i-download"
+                                    width="20"
+                                    height="20"
+                                    aria-hidden="true"
+                                >
+                                    <use href="#i-download" />
+                                </svg>
                                 SVG
                             </button>
                             <button
@@ -270,6 +793,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 type="button"
                                 disabled
                             >
+                                <svg
+                                    class="icon i-download"
+                                    width="20"
+                                    height="20"
+                                    aria-hidden="true"
+                                >
+                                    <use href="#i-download" />
+                                </svg>
                                 PNG
                             </button>
                             <button
@@ -278,112 +809,185 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                                 type="button"
                                 disabled
                             >
-                                Project ZIP
+                                <svg
+                                    class="icon i-file-zip"
+                                    width="20"
+                                    height="20"
+                                    aria-hidden="true"
+                                >
+                                    <use href="#i-file-zip" />
+                                </svg>
+                                <span data-de="Projekt (ZIP)">Project ZIP</span>
                             </button>
                         </div>
                     </section>
-
                     <section
                         class="control-group"
                         aria-label="Hovered component"
+                        data-label-de="Bauteil"
                     >
-                        <span class="panel-label">Hovered component</span>
+                        <h2 class="panel-label" data-de="Bauteil">Component</h2>
                         <div
                             id="hoveredComponentInfo"
                             class="component-info"
                             aria-live="polite"
-                        >
-                            <span class="component-info-empty"
-                                >Hover a component to inspect it.</span
-                            >
-                        </div>
+                        ></div>
                     </section>
                 </aside>
             </section>
-
+            <div
+                class="file-status"
+                aria-label="Active file"
+                data-label-de="Aktive Datei"
+            >
+                <svg
+                    class="icon i-file"
+                    width="20"
+                    height="20"
+                    aria-hidden="true"
+                >
+                    <use href="#i-file" />
+                </svg>
+                <strong id="activeFileName"></strong>
+                <div id="boardSummary" class="summary-grid"></div>
+                <p id="statusMessage" role="status"></p>
+            </div>
+            <div class="assurance">
+                <span
+                    ><svg
+                        class="icon i-lock"
+                        width="20"
+                        height="20"
+                        aria-hidden="true"
+                    >
+                        <use href="#i-lock" />
+                    </svg>
+                    <span data-de="Deine Dateien bleiben auf deinem Gerät."
+                        >Your files stay on your device.</span
+                    ></span
+                ><span>KiCad <b>·</b> Altium <b>·</b> ZIP</span>
+            </div>
             <footer class="page-footer">
-                <div class="footer-card">
-                    <div class="footer-title">Imprint</div>
-                    <div class="footer-grid">
-                        <div class="footer-block">
-                            <div class="footer-label">
-                                Responsible for this website
-                            </div>
-                            <div class="footer-text">
-                                <div>André Fiedler</div>
-                                <div>Rädelstraße 7</div>
-                                <div>08523 Plauen</div>
-                                <div>Germany</div>
-                            </div>
-                        </div>
-                        <div class="footer-block">
-                            <div class="footer-label">Contact</div>
-                            <div class="footer-text">
-                                <a href="mailto:mail@andrefiedler.de">
-                                    mail@andrefiedler.de
-                                </a>
-                            </div>
-                        </div>
-                        <div class="footer-block">
-                            <div class="footer-label">Version</div>
-                            <div
-                                id="footerAppVersion"
-                                class="footer-text footer-version-value"
-                                data-app-version
-                                aria-live="polite"
-                            >
-                                v—
-                            </div>
-                        </div>
-                        <div class="footer-actions">
-                            <a
-                                class="icon-link"
-                                href="https://github.com/SunboX"
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label="GitHub profile"
-                                title="GitHub"
-                            >
-                                <svg
-                                    class="icon"
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.49.5.09.68-.22.68-.48 0-.24-.01-.87-.01-1.7-2.78.6-3.37-1.34-3.37-1.34-.45-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.61.07-.61 1.01.07 1.54 1.03 1.54 1.03.9 1.53 2.36 1.09 2.94.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02A9.5 9.5 0 0 1 12 6.8c.85 0 1.71.12 2.51.34 1.9-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85 0 1.34-.01 2.41-.01 2.74 0 .26.18.58.69.48A10 10 0 0 0 22 12c0-5.52-4.48-10-10-10z"
-                                    />
-                                </svg>
-                            </a>
-                            <a
-                                class="icon-link"
-                                href="https://mastodon.social/@sonnenkiste"
-                                target="_blank"
-                                rel="me noreferrer"
-                                aria-label="Mastodon profile"
-                                title="Mastodon"
-                            >
-                                <svg
-                                    class="icon"
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M23.268 5.313c-.35-2.578-2.617-4.61-5.304-5.004C17.51.242 15.792 0 11.813 0h-.03c-3.98 0-4.835.242-5.288.309C3.882.692 1.496 2.518.917 5.127.64 6.412.61 7.837.661 9.143c.074 1.874.088 3.745.26 5.611.118 1.24.325 2.47.62 3.68.55 2.237 2.777 4.098 4.96 4.857 2.336.792 4.849.923 7.256.38.265-.061.527-.132.786-.213.585-.184 1.27-.39 1.774-.753a.057.057 0 0 0 .023-.043v-1.809a.052.052 0 0 0-.02-.041.053.053 0 0 0-.046-.01 20.282 20.282 0 0 1-4.709.545c-2.73 0-3.463-1.284-3.674-1.818a5.593 5.593 0 0 1-.319-1.433.053.053 0 0 1 .066-.054c1.517.363 3.072.546 4.632.546.376 0 .75 0 1.125-.01 1.57-.044 3.224-.124 4.768-.422.038-.008.077-.015.11-.024 2.435-.464 4.753-1.92 4.989-5.604.008-.145.03-1.52.03-1.67.002-.512.167-3.63-.024-5.545zm-3.748 9.195h-2.561V8.29c0-1.309-.55-1.976-1.67-1.976-1.23 0-1.846.79-1.846 2.35v3.403h-2.546V8.663c0-1.56-.617-2.35-1.848-2.35-1.112 0-1.668.668-1.67 1.977v6.218H4.822V8.102c0-1.31.337-2.35 1.011-3.12.696-.77 1.608-1.164 2.74-1.164 1.311 0 2.302.5 2.962 1.498l.638 1.06.638-1.06c.66-.999 1.65-1.498 2.96-1.498 1.13 0 2.043.395 2.74 1.164.675.77 1.012 1.81 1.012 3.12z"
-                                    />
-                                </svg>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="footer-slogan">Build and hostet in Germany</div>
+                <strong
+                    >PCB Styler
+                    <span id="footerAppVersion" data-app-version></span
+                ></strong>
+                <nav aria-label="Legal" data-label-de="Rechtliches">
+                    <a
+                        data-legal-document
+                        href="/impressum.html"
+                        data-de="Impressum"
+                        >Imprint</a
+                    >
+                    <a data-legal-document href="/terms.html" data-de="AGB"
+                        >Terms</a
+                    >
+                    <a
+                        data-legal-document
+                        href="/refunds.html"
+                        data-de="Widerruf und Erstattung"
+                        >Cancellation and refunds</a
+                    >
+                    <a
+                        data-legal-document
+                        href="/privacy.html"
+                        data-de="Datenschutzerklärung"
+                        >Privacy policy</a
+                    >
+                    <button
+                        id="analyticsSettings"
+                        type="button"
+                        data-de="Analyse-Einstellungen"
+                    >
+                        Analytics settings
+                    </button>
+                </nav>
+                <div class="contacts">
+                    <a
+                        href="mailto:mail@andrefiedler.de"
+                        aria-label="Email"
+                        data-label-de="E-Mail"
+                        ><svg
+                            class="icon i-mail"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-mail" /></svg
+                    ></a>
+                    <a
+                        href="https://github.com/SunboX/pcb_styler_app"
+                        aria-label="GitHub"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        ><svg
+                            class="icon i-brand-github"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-brand-github" /></svg
+                    ></a>
+                    <a
+                        href="https://mastodon.social/@sonnenkiste"
+                        aria-label="Mastodon"
+                        target="_blank"
+                        rel="me noopener noreferrer"
+                        ><svg
+                            class="icon i-brand-mastodon"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <use href="#i-brand-mastodon" /></svg
+                    ></a>
                 </div>
             </footer>
         </main>
-
-        <script
-            defer
-            src="https://analytics.andrefiedler.de/tracker.js"
-            data-site="pcb_styler_app"
-        ></script>
+        <dialog id="help" aria-labelledby="helpTitle">
+            <form method="dialog">
+                <h2 id="helpTitle" data-de="PCB Styler verwenden">
+                    Using PCB Styler
+                </h2>
+                <button
+                    class="tool"
+                    type="submit"
+                    aria-label="Close"
+                    data-label-de="Schließen"
+                >
+                    <svg
+                        class="icon i-x"
+                        width="20"
+                        height="20"
+                        aria-hidden="true"
+                    >
+                        <use href="#i-x" />
+                    </svg>
+                </button>
+            </form>
+            <h3 data-de="Platine öffnen">Open a board</h3>
+            <p
+                data-de="Öffne eine .kicad_pcb- oder .PcbDoc-Datei, einen Ordner oder ein Projekt als ZIP. Du kannst die Datei auch direkt auf die Platine ziehen."
+            >
+                Open a .kicad_pcb or .PcbDoc file, a folder or a ZIP project.
+                You can also drop the file directly onto the board.
+            </p>
+            <h3 data-de="Farben und Ebenen">Colors and layers</h3>
+            <p
+                data-de="Wähle ein Farbschema oder ändere jede Ebene einzeln. Mit dem Auge blendest du eine Ebene aus und wieder ein."
+            >
+                Choose a color scheme or adjust individual layers. Use the eye
+                to show or hide each layer.
+            </p>
+            <h3 data-de="Markieren und exportieren">Annotate and export</h3>
+            <p
+                data-de="Klicke auf Bauteile, um sie hervorzuheben. Ziehe Badges an die gewünschte Stelle. Exportiere die Ansicht als SVG oder PNG. Ein Projekt-ZIP speichert auch deine Einstellungen."
+            >
+                Click components to highlight them and drag badges into place.
+                Export the current side as SVG or PNG. Save a project ZIP to
+                keep the board and its settings together.
+            </p>
+        </dialog>
         <script type="module" src="/main.mjs"></script>
     </body>
 </html>

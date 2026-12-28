@@ -1,0 +1,325 @@
+/* SPDX-FileCopyrightText: 2026 André Fiedler
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.welcome {
+    --intake: min(32vw, 30rem);
+    --gutter: clamp(2.4rem, 5vw, 5.5rem);
+    position: relative;
+    flex: 1;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: var(--intake) minmax(0, 1fr);
+    gap: var(--gutter);
+    align-items: center;
+    padding: clamp(2rem, 6.6vh, 5rem) var(--start-inset);
+    background: var(--start-hero);
+    color: var(--start-heading);
+}
+.welcome.dragging {
+    box-shadow: inset 0 0 0 4px var(--accent);
+}
+.intake h2 {
+    font-size: clamp(2.45rem, 3.55vw, 3.65rem);
+    letter-spacing: -0.057em;
+    font-weight: 745;
+    line-height: 1.05;
+}
+.intro {
+    font-size: clamp(1rem, 1.27vw, 1.25rem);
+    line-height: 1.5;
+    letter-spacing: -0.016em;
+    color: var(--start-text);
+    margin-top: clamp(1rem, 2.25vh, 1.5rem);
+}
+.open-actions {
+    display: flex;
+    gap: 0.85rem;
+    margin-top: clamp(1.4rem, 3.4vh, 2.2rem);
+}
+.open-actions .button {
+    min-height: 3.38rem;
+    padding-inline: 0.5rem;
+    flex: 1;
+    font-size: clamp(0.94rem, 1.12vw, 1.1rem);
+}
+.open-actions .button-secondary {
+    border-color: var(--start-line);
+    background: var(--start-control);
+}
+.open-actions .button-secondary:hover {
+    background: var(--surface);
+    border-color: var(--accent);
+}
+.intake-status {
+    margin-top: 0.65rem;
+    color: var(--accent);
+    font-size: 0.94rem;
+    overflow-wrap: anywhere;
+}
+.examples {
+    margin-top: clamp(1.5rem, 4vh, 2.65rem);
+    padding-top: clamp(1.2rem, 3.25vh, 2.15rem);
+    border-top: 1px solid var(--border);
+}
+.examples h3 {
+    font-size: clamp(1.16rem, 1.38vw, 1.3rem);
+    margin-bottom: 0.65rem;
+}
+.sample {
+    display: flex;
+    align-items: center;
+    text-align: left;
+    width: 100%;
+    gap: 1rem;
+    font-weight: 620;
+    font-size: 1.1rem;
+    padding: 0.91rem 0;
+}
+.sample + .sample {
+    border-top: 1px solid var(--border);
+}
+.sample small {
+    display: block;
+    font-weight: 400;
+    font-size: 0.9rem;
+    color: var(--start-text);
+    margin-top: 0.12rem;
+}
+.sample-icon {
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    width: 3.1rem;
+    height: 3.1rem;
+    background: color-mix(in srgb, var(--start-green) 10%, var(--panel));
+    color: var(--start-green);
+}
+.sample-icon .icon {
+    width: 1.6rem;
+    height: 1.6rem;
+}
+.sample:last-child .sample-icon {
+    background: color-mix(in srgb, var(--start-blue) 10%, var(--panel));
+    color: var(--start-blue);
+}
+.sample > .icon {
+    margin-left: auto;
+    color: var(--muted);
+}
+.sample:hover,
+.sample:hover > .icon {
+    color: var(--accent);
+}
+.art {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: -1;
+    perspective: 100vw;
+    perspective-origin: 68% 50%;
+    --start: calc(var(--start-inset) + var(--intake) + 1rem);
+    mask-image: linear-gradient(
+        90deg,
+        transparent var(--start),
+        black calc(var(--start) + 10vw)
+    );
+}
+.art img {
+    position: absolute;
+    top: 50%;
+    width: min(71vw, 85rem);
+    max-width: none;
+    height: auto;
+    left: max(79%, calc(50% + 27rem));
+    transform: translate(-50%, -50%) rotateX(27deg) rotateY(-12deg)
+        rotateZ(22deg);
+    filter: var(--tone, hue-rotate(0)) drop-shadow(0 10px 0 #091523)
+        drop-shadow(0 25px 24px var(--art-shadow));
+}
+[data-preview='jade'] .art {
+    --tone: url('#ink-jade');
+}
+[data-preview='blue'] .art {
+    --tone: url('#ink-blue');
+}
+[data-preview='graphite'] .art {
+    --tone: url('#ink-graphite');
+}
+.swatches {
+    align-self: start;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--panel) 95%, transparent);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 0.6rem 1.7rem #071a3621;
+    padding: 0 0.65rem;
+    overflow: hidden;
+}
+.swatches button {
+    font-weight: 610;
+    color: var(--muted);
+    font-size: clamp(0.9rem, 1.06vw, 1rem);
+    position: relative;
+    min-height: 3.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+}
+.swatches button::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 8%;
+    right: 8%;
+    height: 3px;
+}
+.swatches button[aria-pressed='true'] {
+    color: var(--text);
+}
+.swatches button[aria-pressed='true']::after {
+    background: #ff7625;
+}
+.swatches button:hover {
+    color: var(--accent);
+}
+.swatches i {
+    display: block;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 50%;
+    background: #fb7448;
+    box-shadow: inset 0 0 0 1px #0001;
+}
+[data-palette='jade'] i {
+    background: #19aa86;
+}
+[data-palette='blue'] i {
+    background: #4489e7;
+}
+[data-palette='graphite'] i {
+    background: #858e9f;
+}
+@media (max-width: 1280px) {
+    .welcome {
+        --intake: 36vw;
+        --gutter: 4vw;
+    }
+    .art img {
+        width: 78vw;
+        left: 85%;
+    }
+}
+@media (max-width: 1040px) {
+    .welcome {
+        --intake: 38vw;
+    }
+    .swatches {
+        padding: 0 0.25rem;
+    }
+    .swatches button {
+        gap: 0.4rem;
+    }
+}
+@media (max-width: 880px) {
+    .welcome {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr;
+        gap: 0;
+        padding: 2.25rem var(--start-inset) 0;
+    }
+    .intake {
+        width: min(100%, 32rem);
+        margin-inline: auto;
+    }
+    .intake h2 {
+        font-size: clamp(2rem, 6.6vw, 2.7rem);
+    }
+    .intro {
+        margin-top: 0.85rem;
+    }
+    .open-actions {
+        margin-top: 1.25rem;
+    }
+    .examples {
+        margin: 1.5rem 0 1rem;
+        padding-top: 1.35rem;
+    }
+    .sample {
+        font-size: 1rem;
+        padding: 0.68rem 0;
+    }
+    .sample-icon {
+        height: 2.55rem;
+        width: 2.55rem;
+    }
+    .swatches {
+        width: min(100%, 32rem);
+        margin: auto;
+        grid-area: 2/1;
+    }
+    .swatches button {
+        min-height: 3.1rem;
+        font-size: 0.86rem;
+    }
+    .swatches i {
+        width: 0.85rem;
+        height: 0.85rem;
+    }
+    .art {
+        position: relative;
+        inset: auto;
+        grid-area: 3/1;
+        align-self: stretch;
+        min-height: clamp(13rem, 48vw, 25rem);
+        margin: -1.6rem calc(-1 * var(--start-inset)) 0;
+        mask-image: linear-gradient(transparent, black 3.2rem);
+        perspective: 900px;
+    }
+    .art img {
+        width: 123vw;
+        left: 56%;
+        top: 85%;
+    }
+}
+@media (max-width: 475px) {
+    .welcome {
+        padding-top: 1.55rem;
+    }
+    .open-actions {
+        gap: 0.52rem;
+    }
+    .open-actions .button {
+        min-height: 2.9rem;
+        font-size: 0.88rem;
+        gap: 0.35rem;
+        padding-inline: 0.3rem;
+    }
+    .swatches button {
+        gap: 0.3rem;
+        font-size: 0.78rem;
+    }
+    .swatches i {
+        width: 0.73rem;
+        height: 0.73rem;
+    }
+    .swatches {
+        padding: 0 0.12rem;
+    }
+}
+@media (max-width: 360px) {
+    .swatches button {
+        flex-direction: column;
+        gap: 0.2rem;
+        font-size: 0.76rem;
+    }
+    .open-actions .button {
+        font-size: 0.8rem;
+    }
+    .open-actions .icon {
+        width: 1rem;
+    }
+}

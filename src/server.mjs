@@ -9,13 +9,11 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const projectRoot = path.join(__dirname, '..')
 const staticRoot = path.join(projectRoot, 'src')
-const vendorRoot = path.join(projectRoot, 'node_modules')
 const port = parsePort(process.env.PORT)
 
 const app = createLocalAssetApp({
     projectRoot,
-    staticRoot,
-    vendorRoot
+    staticRoot
 })
 
 app.listen(port, () => {

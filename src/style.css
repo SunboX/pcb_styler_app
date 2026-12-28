@@ -5,4 +5,8 @@
 
 @import './styles/00-core.css';
 @import './styles/10-layout.css';
+@import './styles/12-welcome.css';
 @import './styles/20-altium.css';
+@import './styles/15-editor.css';
+@import './styles/49-privacy-controls.css';
+@import './styles/51-legal-dialog.css';

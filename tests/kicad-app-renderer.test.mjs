@@ -13,6 +13,13 @@ test('KicadPcbSvgRenderer empty state names board and ZIP drops', () => {
     assert.doesNotMatch(svg, /\.kicad_pcb or project \.zip/)
 })
 
+test('KiCad export keeps one XML pad number per pad or drill', () => {
+    const svg = KicadPcbSvgRenderer.render(createBoard())
+    assert.doesNotMatch(svg, /<metadata\b/u)
+    assert.match(svg, /data-pad-number="1"/u)
+    assert.doesNotMatch(svg, /data-pad-number="[^"]*"[^<>]+data-pad-number=/u)
+})
+
 test('KicadPcbSvgRenderer applies app-owned layer styles', () => {
     const svg = KicadPcbSvgRenderer.render(createBoard(), {
         side: 'front',

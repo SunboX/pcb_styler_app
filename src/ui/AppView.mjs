@@ -3,12 +3,17 @@
 
 import { RenderPalette } from './RenderPalette.mjs'
 import { BadgeControls } from './BadgeControls.mjs'
+import { ViewMessages } from './ViewMessages.mjs'
+
 /**
  * DOM rendering and event binding helper.
  */
 export class AppView {
     /** @type {Document} */
     #document
+    #messages
+    #status = ''
+    #display = {}
 
     /** @type {HTMLInputElement | null} */
     #fileInput
@@ -33,6 +38,7 @@ export class AppView {
 
     /** @type {HTMLElement | null} */
     #canvasNode
+    #drawing
 
     /** @type {HTMLButtonElement | null} */
     #exportSvgButton
@@ -66,6 +72,7 @@ export class AppView {
      */
     constructor(documentRef) {
         this.#document = documentRef
+        this.#messages = new ViewMessages(documentRef)
         this.#fileInput = this.#document.querySelector('#fileInput')
         this.#statusNode = this.#document.querySelector('#statusMessage')
         this.#versionNodes = Array.from(
@@ -103,6 +110,17 @@ export class AppView {
             styleNode: this.#document.querySelector('#badgeStyleControls')
         })
         this.#hoveredFootprintId = ''
+        documentRef.defaultView?.addEventListener('styler-language', () => {
+            this.#renderLabels()
+            this.setStatus(this.#status)
+            this.#badgeControls.refreshLanguage()
+            for (const layer of RenderPalette.layers()) {
+                const row = this.#colorControlsNode?.querySelector(
+                    `[data-layer-row="${layer.key}"]`
+                )
+                if (row) this.#messages.layer(row, layer)
+            }
+        })
     }
 
     /**
@@ -112,17 +130,26 @@ export class AppView {
      * @returns {void}
      */
     render(snapshot, svg) {
-        if (this.#canvasNode) this.#canvasNode.innerHTML = svg
-        if (this.#activeFileNode) {
-            this.#activeFileNode.textContent =
-                snapshot.sourceFileName || 'No board loaded'
+        // Preserve the live hit areas while a worker is preparing a new frame.
+        if (this.#canvasNode && this.#drawing !== svg) {
+            this.#canvasNode.innerHTML = svg
+            this.#drawing = svg
         }
-        this.#renderSummary(snapshot.board)
+        const root = this.#document.documentElement
+        if (root?.dataset)
+            root.dataset.board = snapshot.board ? 'loaded' : 'empty'
+        // Retain only display data, never the source file byte copy.
+        this.#display = {
+            board: snapshot.board,
+            sourceFileName: snapshot.sourceFileName,
+            hoveredComponent: snapshot.hoveredComponent,
+            count: snapshot.highlightedFootprints?.length || 0
+        }
+        this.#renderLabels()
         this.#renderSide(snapshot.side)
         this.#renderRenderPreset(snapshot.renderPreset)
         this.#renderLayerStyles(snapshot.layerStyles)
         this.#renderHighlightState(snapshot)
-        this.#renderHoveredComponentInfo(snapshot.hoveredComponent)
         this.#badgeControls.render(snapshot)
         this.#renderExportState(
             Boolean(snapshot.board),
@@ -135,7 +162,15 @@ export class AppView {
      * @param {string} value
      */
     setStatus(value) {
-        if (this.#statusNode) this.#statusNode.textContent = value
+        this.#status = value
+        const text = this.#messages.status(value)
+        if (this.#statusNode && this.#statusNode.textContent !== text)
+            this.#statusNode.textContent = text
+        const intake = this.#document.querySelector('#intakeStatus')
+        if (intake && intake.textContent !== text) {
+            intake.hidden = value === 'Ready.'
+            intake.textContent = text
+        }
     }
 
     /**
@@ -429,23 +464,21 @@ export class AppView {
         this.#downloadBlob(blob, fileName)
     }
 
-    /**
-     * Renders board summary metrics.
-     * @param {object | null} board
-     * @returns {void}
-     */
-    #renderSummary(board) {
-        if (!this.#summaryNode) return
-        if (!board) {
-            this.#summaryNode.innerHTML =
-                '<span>Footprints: 0</span><span>Pads: 0</span><span>Outline: none</span>'
-            return
+    /** Updates localized text independently of the current SVG and form values. */
+    #renderLabels() {
+        const { board, sourceFileName, count, hoveredComponent } = this.#display
+        if (this.#activeFileNode) {
+            this.#activeFileNode.textContent =
+                sourceFileName || this.#messages.text('No board loaded')
         }
-        this.#summaryNode.innerHTML = [
-            `<span>Footprints: ${boardFootprintCount(board)}</span>`,
-            `<span>Pads: ${boardPadCount(board)}</span>`,
-            `<span>Outline: ${boardHasOutline(board) ? 'yes' : 'none'}</span>`
-        ].join('')
+        if (this.#summaryNode)
+            this.#summaryNode.innerHTML = this.#messages.summary(board)
+        if (this.#highlightSummaryNode) {
+            this.#highlightSummaryNode.textContent =
+                this.#messages.highlights(count)
+        }
+        this.#renderHoveredComponentInfo(hoveredComponent)
+        if (!board) this.#messages.emptyCanvas(this.#canvasNode)
     }
 
     /**
@@ -554,12 +587,6 @@ export class AppView {
         if (this.#clearHighlightsButton) {
             this.#clearHighlightsButton.disabled = !hasBoard || count === 0
         }
-        if (this.#highlightSummaryNode) {
-            this.#highlightSummaryNode.textContent =
-                count === 0
-                    ? 'No highlighted components'
-                    : `${count} highlighted component${count === 1 ? '' : 's'}`
-        }
     }
 
     /**
@@ -570,7 +597,7 @@ export class AppView {
     #renderHoveredComponentInfo(component) {
         if (!this.#hoveredComponentInfoNode) return
 
-        const rows = component ? componentInfoRows(component) : []
+        const rows = this.#messages.componentRows(component)
         if (rows.length === 0) {
             this.#hoveredComponentInfoNode.replaceChildren(
                 this.#createComponentInfoEmptyState()
@@ -593,7 +620,9 @@ export class AppView {
     #createComponentInfoEmptyState() {
         const node = this.#document.createElement('span')
         node.className = 'component-info-empty'
-        node.textContent = 'Hover a component to inspect it.'
+        node.textContent = this.#messages.text(
+            'Hover a component to inspect it.'
+        )
         return node
     }
 
@@ -642,6 +671,7 @@ export class AppView {
                 ? Math.round((1 - opacity) * 100)
                 : 0
             input.value = String(clampPercentage(transparency))
+            input.setAttribute('aria-valuetext', input.value + '%')
             return
         }
 
@@ -698,10 +728,11 @@ export class AppView {
 
         row.append(
             this.#createVisibilityInput(layer),
-            this.#createLayerName(layer),
+            this.#createLayerName(),
             fields
         )
 
+        this.#messages.layer(row, layer)
         return row
     }
 
@@ -716,19 +747,16 @@ export class AppView {
         input.type = 'checkbox'
         input.setAttribute('data-layer-key', layer.key)
         input.setAttribute('data-style-field', 'visible')
-        input.setAttribute('aria-label', 'Show ' + layer.label)
         return input
     }
 
     /**
      * Creates the layer name.
-     * @param {{ label: string }} layer
      * @returns {HTMLElement}
      */
-    #createLayerName(layer) {
+    #createLayerName() {
         const label = this.#document.createElement('span')
         label.className = 'layer-style-name'
-        label.textContent = layer.label
         return label
     }
 
@@ -743,6 +771,7 @@ export class AppView {
     #createStyleField(layer, field, labelText, type) {
         const label = this.#document.createElement('label')
         label.className = 'layer-style-field'
+        label.dataset.label = labelText
         label.textContent = labelText
 
         const input = this.#document.createElement('input')
@@ -751,7 +780,6 @@ export class AppView {
         input.disabled = !layerSupportsField(layer, field)
         input.setAttribute('data-layer-key', layer.key)
         input.setAttribute('data-style-field', field)
-        input.setAttribute('aria-label', `${layer.label} ${labelText}`)
 
         if (type === 'number') {
             input.min = '0'
@@ -856,62 +884,6 @@ function componentIdFromTarget(target) {
 
     const node = target.closest('[data-footprint-id]')
     return node?.getAttribute('data-footprint-id') || ''
-}
-
-/**
- * Returns display rows for a hovered component info object.
- * @param {object} component
- * @returns {{ label: string, value: string }[]}
- */
-function componentInfoRows(component) {
-    return [
-        ['Reference', component.reference],
-        ['Footprint id', component.id],
-        ['Side', component.side],
-        ['Value', component.value],
-        ['Description', component.description],
-        ['Package', component.package],
-        ['Source format', component.sourceFormat]
-    ]
-        .map(([label, value]) => ({
-            label,
-            value: String(value || '').trim()
-        }))
-        .filter((row) => row.value)
-}
-
-/**
- * Returns the displayed footprint count for a board model.
- * @param {object} board
- * @returns {number}
- */
-function boardFootprintCount(board) {
-    if (Array.isArray(board.footprints)) return board.footprints.length
-    if (Array.isArray(board.pcb?.components)) return board.pcb.components.length
-    return 0
-}
-
-/**
- * Returns the displayed pad count for a board model.
- * @param {object} board
- * @returns {number}
- */
-function boardPadCount(board) {
-    if (Array.isArray(board.pads)) return board.pads.length
-    if (Array.isArray(board.pcb?.pads)) return board.pcb.pads.length
-    return 0
-}
-
-/**
- * Returns whether the board has outline geometry.
- * @param {object} board
- * @returns {boolean}
- */
-function boardHasOutline(board) {
-    if (Array.isArray(board.outlines)) return board.outlines.length > 0
-    return Array.isArray(board.pcb?.boardOutline?.segments)
-        ? board.pcb.boardOutline.segments.length > 0
-        : false
 }
 
 /**

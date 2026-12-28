@@ -133,10 +133,31 @@ export class AltiumKicadPreviewStyles {
                 helpers
             )
         }
-        if (AltiumKicadPreviewStyles.#isTrace(tag, helpers)) {
+        if (
+            helpers.hasClass(tag, 'pcb-track') ||
+            helpers.hasClass(tag, 'pcb-arc')
+        ) {
             return AltiumKicadPreviewStyles.#styleStrokeOnly(
                 tag,
                 kicadPreviewColors.frontCopper,
+                helpers
+            )
+        }
+        if (
+            helpers.hasClass(tag, 'pcb-footprint-track') ||
+            helpers.hasClass(tag, 'pcb-footprint-arc')
+        ) {
+            return AltiumKicadPreviewStyles.#styleStrokeOnly(
+                tag,
+                kicadPreviewColors.silkscreen,
+                helpers
+            )
+        }
+        if (helpers.hasClass(tag, 'pcb-text--inverted')) {
+            return AltiumKicadPreviewStyles.#styleFillAndStroke(
+                tag,
+                kicadPreviewColors.silkscreen,
+                'none',
                 helpers
             )
         }
@@ -182,28 +203,9 @@ export class AltiumKicadPreviewStyles {
      * @returns {boolean}
      */
     static #isZone(tag, helpers) {
-        return [
-            'pcb-fill',
-            'pcb-polygon',
-            'pcb-region',
-            'pcb-footprint-fill',
-            'pcb-footprint-region'
-        ].some((className) => helpers.hasClass(tag, className))
-    }
-
-    /**
-     * Checks whether an Altium tag represents copper stroke geometry.
-     * @param {string} tag
-     * @param {typeof import('./PcbSvgRendererDecorator.mjs').PcbSvgRendererDecorator} helpers
-     * @returns {boolean}
-     */
-    static #isTrace(tag, helpers) {
-        return [
-            'pcb-track',
-            'pcb-arc',
-            'pcb-footprint-track',
-            'pcb-footprint-arc'
-        ].some((className) => helpers.hasClass(tag, className))
+        return ['pcb-fill', 'pcb-polygon', 'pcb-region'].some((className) =>
+            helpers.hasClass(tag, className)
+        )
     }
 
     /**

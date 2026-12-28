@@ -76,3 +76,10 @@ test('ftp workflow deploys the static frontend build artifact', async () => {
         /name: Retry deploy static frontend to \.\/[\s\S]*?local-dir: \.\/\.deploy-src\/[\s\S]*?server-dir: \.\//
     )
 })
+
+/** Only bundled browser dependencies should be uploaded to the web root. */
+test('FTP deploys local bundles without uploading raw npm packages', async () => {
+    const workflow = await readFile(workflowPath, 'utf8')
+    assert.doesNotMatch(workflow, /local-dir: \.\/node_modules\//)
+    assert.doesNotMatch(workflow, /npm ci --omit=dev/)
+})

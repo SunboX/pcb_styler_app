@@ -31,7 +31,11 @@ export function injectSupplementalPrimitiveMarkup(markup, pcb, helpers) {
  * @returns {string}
  */
 function injectSupplementalRegionMarkup(markup, pcb, helpers) {
-    if (markup.includes('class="pcb-region')) return markup
+    if (
+        markup.includes('class="pcb-region') ||
+        markup.includes('class="pcb-footprint-region')
+    )
+        return markup
 
     const copperGroups = splitCopperRegions(selectRenderedRegions(pcb))
     return injectIntoFirstGroup(
@@ -94,7 +98,11 @@ function removeSyntheticComponentTextLabels(markup, components, helpers) {
     if (!designators.size) return markup
 
     return markup.replace(/<text\b[^>]*>([^<]*)<\/text>/gu, (tag, text) => {
-        if (helpers.hasClass(tag, 'pcb-text')) return tag
+        if (
+            helpers.hasClass(tag, 'pcb-text') ||
+            helpers.hasClass(tag, 'pcb-text__knockout-glyphs')
+        )
+            return tag
         return designators.has(String(text || '').trim()) ? '' : tag
     })
 }

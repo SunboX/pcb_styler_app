@@ -7,6 +7,24 @@ import { strFromU8, strToU8, zipSync } from 'fflate'
 import { BoardFileLoader } from '../src/core/BoardFileLoader.mjs'
 import { BoardSvgRenderer } from '../src/ui/BoardSvgRenderer.mjs'
 
+test('Standalone SVG strips the Altium UI wrapper and preserves drawing coordinates', () => {
+    const drawing = '<svg viewBox="1 2 3 4"><path d="M1 2 L3 4"/></svg>'
+    const svg = BoardSvgRenderer.standaloneSvg(
+        '<div class="altium-output">' + drawing + '</div>'
+    )
+    assert.equal(
+        svg,
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="1 2 3 4"><path d="M1 2 L3 4"/></svg>'
+    )
+    assert.equal(BoardSvgRenderer.standaloneSvg(svg), svg)
+    assert.equal(
+        BoardSvgRenderer.standaloneSvg(
+            '<div class="altium-output">' + svg + '</div>'
+        ),
+        svg
+    )
+})
+
 test('BoardFileLoader parses direct Altium PcbDoc files', async () => {
     const board = createAltiumBoard('amplifier.PcbDoc')
     const altiumParser = {

@@ -16,9 +16,8 @@ PORT=3100 npm start
 ## Browser Loads Blank Page
 
 - Check the browser console for module import errors.
-- Run `npm install` so `/node_modules/fflate/esm/browser.js`,
-  `/node_modules/kicad-toolkit/`, and
-  `/node_modules/altium-toolkit/` exist for the import map.
+- Run `npm ci` with development dependencies enabled and restart `npm start`.
+  Both local development and deployment use esbuild for browser modules.
 - Verify `src/main.mjs` matches the script tag in `src/index.html`.
 
 ## Board Does Not Render
@@ -47,7 +46,7 @@ PNG export uses the current SVG viewBox. If the KiCad file has missing or unusua
 
 - Run `npm run build:static` and verify `.deploy-src/index.html` contains `/main.mjs?v=<package version>`.
 - Confirm the FTP workflow uploaded `.deploy-src/` to the LIVE document root instead of raw `src/`.
-- Confirm production `node_modules/` was uploaded after dependency changes so `/node_modules/kicad-toolkit/`, `/node_modules/altium-toolkit/`, and `/node_modules/fflate/` resolve.
+- Verify `/main.mjs`, `/render-worker.mjs` and their `/chunks/` imports load as JavaScript from the same origin.
 - Confirm `api/app-meta.php` and root `package.json` are deployed if the footer version is blank.
 
 ## Tests Fail After Refactor

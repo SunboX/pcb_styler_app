@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppView } from '../src/ui/AppView.mjs'
+import { ViewMessages } from '../src/ui/ViewMessages.mjs'
 
 test('AppView opens the file chooser when the empty canvas is clicked', () => {
     globalThis.HTMLElement = FakeElement
@@ -38,6 +39,134 @@ test('AppView keeps loaded-board canvas clicks away from the file chooser', () =
     canvas.dispatch('click', { target: canvas })
 
     assert.equal(fileInput.clickCount, 0)
+})
+
+test('language changes refresh board metrics and status without replacing the SVG', () => {
+    const canvas = new FakeElement()
+    const file = new FakeElement()
+    const status = new FakeElement()
+    const highlights = new FakeElement()
+    const summary = new FakeElement()
+    const doc = new FakeDocument({
+        '#pcbCanvas': canvas,
+        '#activeFileName': file,
+        '#statusMessage': status,
+        '#highlightSummary': highlights,
+        '#boardSummary': summary
+    })
+    doc.documentElement = { lang: 'de', dataset: {} }
+    doc.defaultView = new FakeElement()
+    const view = new AppView(doc)
+
+    view.render({ board: null }, '')
+    view.setStatus('Ready.')
+    assert.equal(doc.documentElement.dataset.board, 'empty')
+    assert.equal(status.textContent, 'Bereit.')
+    assert.equal(file.textContent, 'Keine Platine geladen')
+    assert.equal(highlights.textContent, 'Keine Bauteile markiert')
+
+    const sourceFileName = 'Copper traces.kicad_pcb'
+    view.render(
+        {
+            board: { footprints: [{}, {}], pads: [{}], outlines: [{}] },
+            highlightedFootprints: ['D1'],
+            sourceFileName
+        },
+        '<svg/>'
+    )
+    view.setStatus('Loaded Copper traces.kicad_pcb with settings.')
+    assert.equal(doc.documentElement.dataset.board, 'loaded')
+    assert.equal(
+        status.textContent,
+        'Copper traces.kicad_pcb mit Einstellungen geladen.'
+    )
+    assert.equal(file.textContent, sourceFileName)
+    assert.equal(highlights.textContent, '1 Bauteil markiert')
+    assert.match(summary.innerHTML, /Footprints: 2.*Pads: 1.*Kontur: ja/)
+
+    canvas.innerHTML = '<svg id="retained"/>'
+    doc.documentElement.lang = 'en'
+    doc.defaultView.dispatch('styler-language', { detail: 'en' })
+    assert.equal(canvas.innerHTML, '<svg id="retained"/>')
+    assert.equal(doc.documentElement.dataset.board, 'loaded')
+    assert.equal(
+        status.textContent,
+        'Loaded Copper traces.kicad_pcb with settings.'
+    )
+    assert.equal(file.textContent, sourceFileName)
+    assert.equal(highlights.textContent, '1 highlighted component')
+    assert.match(summary.innerHTML, /Outline: yes/)
+})
+
+test('localized component details preserve identifiers, component values and diagnostics', () => {
+    const messages = new ViewMessages({ documentElement: { lang: 'de' } })
+    assert.deepEqual(
+        messages.componentRows({
+            reference: 'Board',
+            side: 'back',
+            value: 'Remove',
+            description: 'Copper zones'
+        }),
+        [
+            { label: 'Referenz', value: 'Board' },
+            { label: 'Seite', value: 'Rückseite' },
+            { label: 'Wert', value: 'Remove' },
+            { label: 'Beschreibung', value: 'Copper zones' }
+        ]
+    )
+    assert.equal(
+        messages.status('Unexpected token "Board"'),
+        'Unexpected token "Board"'
+    )
+    assert.match(
+        messages.status('Altium file is not a PCB document: Test.PcbDoc'),
+        /^Test\.PcbDoc ist keine/
+    )
+    assert.equal(messages.highlights(2), '2 Bauteile markiert')
+    assert.match(
+        messages.summary({
+            pcb: {
+                components: [{}],
+                pads: [{}, {}],
+                boardOutline: { segments: [] }
+            }
+        }),
+        /Footprints: 1.*Pads: 2.*Kontur: keine/
+    )
+})
+
+test('layer controls retain input values and expose translated accessible names', () => {
+    const doc = { documentElement: { lang: 'de' } }
+    const messages = new ViewMessages(doc)
+    const name = {}
+    const visibility = {}
+    const input = { value: '42' }
+    for (const control of [visibility, input]) {
+        control.setAttribute = (key, value) => {
+            control[key] = value
+        }
+    }
+    const label = {
+        dataset: { label: 'Transparency' },
+        firstChild: {},
+        querySelector: () => input
+    }
+    const row = {
+        querySelector: (selector) =>
+            selector === '.layer-style-name' ? name : visibility,
+        querySelectorAll: () => [label]
+    }
+    messages.layer(row, { label: 'Copper zones' })
+    assert.equal(name.textContent, 'Kupferflächen')
+    assert.equal(visibility['aria-label'], 'Kupferflächen anzeigen')
+    assert.equal(label.firstChild.textContent, 'Transparenz')
+    assert.equal(input['aria-label'], 'Kupferflächen · Transparenz')
+    assert.equal(label.title, input['aria-label'])
+    doc.documentElement.lang = 'en'
+    messages.layer(row, { label: 'Copper zones' })
+    assert.equal(visibility['aria-label'], 'Show Copper zones')
+    assert.equal(label.firstChild.textContent, 'Transparency')
+    assert.equal(input.value, '42')
 })
 
 class FakeDocument {

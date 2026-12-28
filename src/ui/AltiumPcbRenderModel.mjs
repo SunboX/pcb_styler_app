@@ -20,6 +20,7 @@ class AltiumPcbRenderModel {
             ...board,
             pcb: {
                 ...pcb,
+                texts: AltiumPcbRenderModel.#assemblyTexts(pcb),
                 components: (pcb.components || []).filter((component) =>
                     AltiumPcbRenderModel.#isComponentVisibleOnSide(
                         component,
@@ -70,6 +71,38 @@ class AltiumPcbRenderModel {
                 )
             }
         }
+    }
+
+    /**
+     * Excludes off-board manufacturing captions added by the full drawing
+     * renderer. A silkscreen label may legitimately start outside the outline.
+     * @param {object} pcb
+     * @returns {object[]}
+     */
+    static #assemblyTexts(pcb) {
+        const { minX, minY, widthMil, heightMil } = pcb.boardOutline || {}
+        const texts = pcb.texts || []
+        if (![minX, minY, widthMil, heightMil].every(Number.isFinite)) {
+            return texts
+        }
+
+        const drawingLayers = new Set(
+            (pcb.primitiveLayers || [])
+                .filter((layer) =>
+                    /mechanical|drill drawing/iu.test(layer.name)
+                )
+                .map((layer) => layer.layerId)
+        )
+        return texts.filter(
+            (text) =>
+                !drawingLayers.has(text.layerId) ||
+                !(
+                    text.x < minX ||
+                    text.x > minX + widthMil ||
+                    text.y < minY ||
+                    text.y > minY + heightMil
+                )
+        )
     }
 
     /**

@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Geometry } from 'kicad-toolkit/parser'
-import { PcbSvgRenderer as ToolkitKicadPcbSvgRenderer } from 'kicad-toolkit/renderers'
+import { Geometry, KicadPlainSvgRenderer } from 'kicad-toolkit/extensions'
 import { PcbSvgRendererDecorator } from './PcbSvgRendererDecorator.mjs'
 
 const emptyDropPrompt = 'Drop board file or ZIP file here.'
@@ -31,7 +30,7 @@ export class KicadPcbSvgRenderer {
     /**
      * @param {{ render: (board: object | null, options?: object) => string }} [renderer]
      */
-    constructor(renderer = ToolkitKicadPcbSvgRenderer) {
+    constructor(renderer = { render: KicadPlainSvgRenderer.renderPcb }) {
         this.#decorator = new PcbSvgRendererDecorator({
             renderer,
             baseOptions(options) {
@@ -257,7 +256,13 @@ function addSvgClass(markup, className, helpers) {
 function annotateToolkitLayerMetadata(markup, board, helpers) {
     const drawingQueues = drawingLayerQueues(board?.drawings || [])
     const padLayers = padLayerQueue(board?.pads || [])
+    // 1.3.x includes the pad number in both native and semantic attributes.
+    // HTML accepts repeated attributes, but SVG image decoders reject the XML.
     return markup
+        .replace(
+            /( data-pad-number="[^"]*"[^<>]*?) data-pad-number="[^"]*"/gu,
+            '$1'
+        )
         .replace(
             /<(?:line|path)\b[^>]*\bclass="[^"]*\bpcb-segment\b[^"]*"[^>]*>/gu,
             (tag) => annotateLayerFromQueue(tag, drawingQueues.segment, helpers)

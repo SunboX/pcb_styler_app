@@ -6,6 +6,10 @@ import { AppState } from './core/AppState.mjs'
 import { WebMcpBridge } from './integrations/WebMcpBridge.mjs'
 import { AppView } from './ui/AppView.mjs'
 
+import { StylerShell } from './ui/StylerShell.mjs'
+import { initializeAnalyticsConsent } from './AnalyticsConsent.mjs'
+import { LegalDialogController } from './legal/LegalDialogController.mjs'
+
 const versionEndpointPaths = ['/api/app-meta', '/api/app-meta.php']
 
 /**
@@ -17,6 +21,9 @@ async function bootstrap() {
     const controller = new AppController({ state, view })
     const webMcp = new WebMcpBridge({ controller })
 
+    new StylerShell(state, controller).initialize()
+    initializeAnalyticsConsent(document.documentElement.lang)
+    new LegalDialogController().initialize()
     await controller.init()
     webMcp.register()
     await loadVersion(view)

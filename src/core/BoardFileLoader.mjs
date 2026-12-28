@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { strFromU8, unzipSync } from 'fflate'
-import { KicadProjectLoader } from 'kicad-toolkit/parser'
-import { AltiumParser } from 'altium-toolkit/parser'
+import { KicadProjectLoader } from 'kicad-toolkit/extensions'
+import { AltiumParser } from 'altium-toolkit/extensions'
 import { ProjectArchive } from './ProjectArchive.mjs'
 
 /**

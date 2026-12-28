@@ -23,6 +23,7 @@ export class AppController {
 
     /** @type {number} */
     #renderSequence
+    #openSequence = 0
 
     /** @type {string} */
     #lastSvg
@@ -54,7 +55,7 @@ export class AppController {
             this.#view.setStatus(snapshot.status)
         })
 
-        this.#view.bindOpenFiles((files) => this.#handleOpenFiles(files))
+        this.#view.bindOpenFiles((files) => this.openFiles(files))
         this.#view.bindSideChange((side) => this.#handleSideChange(side))
         this.#view.bindRenderPresetChange((preset) =>
             this.#handleRenderPresetChange(preset)
@@ -243,7 +244,7 @@ export class AppController {
 
         return {
             fileName: exportFileName(snapshot.sourceFileName, 'svg'),
-            svg: this.#renderSvg(snapshot)
+            svg: BoardSvgRenderer.standaloneSvg(this.#renderSvg(snapshot))
         }
     }
 
@@ -259,7 +260,7 @@ export class AppController {
             fileName: exportFileName(snapshot.sourceFileName, 'png'),
             mimeType: 'image/png',
             dataUrl: await this.#view.renderPngDataUrl(
-                this.#renderSvg(snapshot)
+                BoardSvgRenderer.standaloneSvg(this.#renderSvg(snapshot))
             )
         }
     }
@@ -267,27 +268,35 @@ export class AppController {
     /**
      * Handles file selection.
      * @param {FileList | File[]} files
+     * @param {object} [exampleStyles] Initial layer styles for sample boards.
      * @returns {Promise<void>}
      */
-    async #handleOpenFiles(files) {
+    async openFiles(files, exampleStyles) {
         if (!files || files.length === 0) return
 
+        const request = ++this.#openSequence
         this.#state.setValue('status', 'Loading PCB board...')
 
         try {
             const result = await this.#loader.loadFiles(files)
+            if (request !== this.#openSequence) return
             this.#state.patch({
                 board: result.board,
                 sourceFileName: result.sourceFileName,
                 boardSource: result.sourceText || '',
                 sourceBytes: result.sourceBytes || null,
                 sourceFormat: result.sourceFormat || '',
+                ...(exampleStyles && {
+                    layerStyles: exampleStyles,
+                    renderPreset: 'manual'
+                }),
                 ...(result.projectSettings || {}),
                 status: result.projectSettings
                     ? 'Loaded ' + result.sourceFileName + ' with settings.'
                     : 'Loaded ' + result.sourceFileName + '.'
             })
         } catch (error) {
+            if (request !== this.#openSequence) return
             this.#state.patch({
                 board: null,
                 sourceFileName: '',
@@ -480,7 +489,7 @@ export class AppController {
         const snapshot = this.#state.getSnapshot()
         if (!snapshot.board) return
         this.#view.downloadSvg(
-            this.#renderSvg(snapshot),
+            BoardSvgRenderer.standaloneSvg(this.#renderSvg(snapshot)),
             exportFileName(snapshot.sourceFileName, 'svg')
         )
     }
@@ -493,7 +502,7 @@ export class AppController {
         const snapshot = this.#state.getSnapshot()
         if (!snapshot.board) return
         await this.#view.downloadPng(
-            this.#renderSvg(snapshot),
+            BoardSvgRenderer.standaloneSvg(this.#renderSvg(snapshot)),
             exportFileName(snapshot.sourceFileName, 'png')
         )
     }
@@ -539,13 +548,13 @@ export class AppController {
      * @returns {void}
      */
     #renderViewSnapshot(snapshot) {
+        const sequence = ++this.#renderSequence
         if (!this.#shouldRenderAsync(snapshot)) {
             this.#lastSvg = this.#renderSvg(snapshot)
             this.#view.render(enrichViewSnapshot(snapshot), this.#lastSvg)
             return
         }
 
-        const sequence = ++this.#renderSequence
         this.#view.render(enrichViewSnapshot(snapshot), this.#lastSvg)
         this.#renderSvgAsync(snapshot, sequence).catch((error) => {
             if (sequence !== this.#renderSequence) return

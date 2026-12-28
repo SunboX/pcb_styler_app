@@ -1,0 +1,105 @@
+/*
+ * SPDX-FileCopyrightText: 2026 André Fiedler
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+.analytics-consent {
+    position: fixed;
+    z-index: 100;
+    right: 1rem;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    width: min(28rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    background: var(--panel, var(--bg));
+    color: var(--text);
+    box-shadow:
+        0 16px 50px #00112b21,
+        0 2px 6px #00112b10;
+}
+
+.analytics-consent[hidden] {
+    display: none;
+}
+
+.analytics-consent h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+}
+
+.analytics-consent p {
+    margin: 0.85rem 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.analytics-consent a {
+    color: var(--accent);
+    font-size: 0.95rem;
+    text-underline-offset: 0.15em;
+}
+
+.analytics-consent__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.analytics-consent__actions button {
+    flex: 1;
+    cursor: pointer;
+    min-height: 2.75rem;
+    min-width: 0;
+    padding: 0.55rem 0.4rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.91rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.analytics-consent__actions [data-analytics-decline]:hover {
+    color: var(--accent);
+    border-color: currentColor;
+    background: var(--accent-soft);
+}
+
+.analytics-consent__actions [data-analytics-accept] {
+    color: #fff;
+    background: #15803d;
+    border-color: #15803d;
+}
+
+.analytics-consent__actions [data-analytics-accept]:hover {
+    background: #166534;
+    border-color: #166534;
+}
+
+.analytics-consent__actions button:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+@media (max-width: 25rem) {
+    .analytics-consent {
+        padding: 1rem;
+    }
+}
+
+@media print {
+    .analytics-consent,
+    #analyticsSettings {
+        display: none;
+    }
+}

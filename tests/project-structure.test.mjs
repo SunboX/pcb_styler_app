@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict'
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, readdir } from 'node:fs/promises'
 import { constants } from 'node:fs'
-import { basename } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { StylePresets } from '../src/ui/StylePresets.mjs'
 
 const root = new URL('../', import.meta.url)
 
@@ -53,6 +52,18 @@ test('required project files exist', async () => {
         'src/robots.txt',
         'src/sitemap.xml',
         'src/main.mjs',
+        'src/BrowserBundle.mjs',
+        'src/AnalyticsConsent.mjs',
+        'src/legal/LegalDialogController.mjs',
+        'src/legal/LegalDocuments.mjs',
+        'src/ui/ViewMessages.mjs',
+        'src/ui/StylerShell.mjs',
+        'src/ui/StylePresets.mjs',
+        'scripts/sync-legal-pages.mjs',
+        'LICENSES/Tabler-MIT.txt',
+        'src/demo/NOTICE.md',
+        'src/demo/LICENSE-MIT.txt',
+        'src/demo/LICENSE-BSD-3-Clause.txt',
         'src/style.css',
         'src/server.mjs',
         'src/ServerAssetVersioner.mjs',
@@ -110,7 +121,7 @@ test('project declares AGPL and commercial licensing notices', async () => {
     assert.equal(pkg.license, 'AGPL-3.0-or-later')
     assert.match(readme, /AGPL-3\.0-or-later/)
     assert.match(readme, /CC-BY-SA-4\.0/)
-    assert.match(readme, /Commercial licensing contact/)
+    assert.match(readme, /Commercial\s+licensing\s+contact/)
     assert.match(commercial, /not itself a commercial license grant/)
     assert.match(notice, /https:\/\/github\.com\/SunboX\/pcb_styler_app/)
     assert.match(contributing, /commercial\/proprietary license offerings/)
@@ -175,24 +186,27 @@ test('app imports PCB parsing and rendering from toolkit packages', async () => 
         new URL('src/ui/BadgeControls.mjs', root),
         'utf8'
     )
-    const viewSource = await readFile(
-        new URL('src/ui/AppView.mjs', root),
-        'utf8'
-    )
-
     assert.match(controller, /BoardFileLoader/)
     assert.match(controller, /BoardSvgRenderer/)
     assert.match(controller, /from '\.\/core\/ProjectArchive\.mjs'/)
-    assert.doesNotMatch(controller, /from 'kicad-toolkit\/parser'/)
-    assert.match(boardLoader, /from 'kicad-toolkit\/parser'/)
-    assert.match(boardLoader, /from 'altium-toolkit\/parser'/)
+    assert.doesNotMatch(controller, /from '(?:kicad|altium)-toolkit\//)
+    assert.match(boardLoader, /from 'kicad-toolkit\/extensions'/)
+    assert.match(boardLoader, /from 'altium-toolkit\/extensions'/)
     assert.match(boardLoader, /from '\.\/ProjectArchive\.mjs'/)
     assert.match(boardRenderer, /from '\.\/KicadPcbSvgRenderer\.mjs'/)
     assert.match(boardRenderer, /from '\.\/AltiumPcbSvgRenderer\.mjs'/)
-    assert.match(altiumRenderer, /from 'altium-toolkit\/renderers'/)
+    assert.match(altiumRenderer, /from 'altium-toolkit\/extensions'/)
+    assert.match(altiumRenderer, /\bPcbSvgRenderer\b/)
     assert.match(altiumRenderer, /from '\.\/PcbSvgRendererDecorator\.mjs'/)
-    assert.match(kicadRenderer, /from 'kicad-toolkit\/renderers'/)
-    assert.match(kicadRenderer, /from 'kicad-toolkit\/parser'/)
+    assert.match(kicadRenderer, /from 'kicad-toolkit\/extensions'/)
+    assert.match(kicadRenderer, /\bKicadPlainSvgRenderer\b/)
+    assert.match(kicadRenderer, /\bGeometry\b/)
+    for (const component of [boardLoader, altiumRenderer, kicadRenderer]) {
+        assert.doesNotMatch(
+            component,
+            /from '(?:kicad|altium)-toolkit\/(?:parser|renderers)'/
+        )
+    }
     assert.match(kicadRenderer, /from '\.\/PcbSvgRendererDecorator\.mjs'/)
     assert.match(decorator, /from '\.\/RenderPalette\.mjs'/)
     assert.match(decorator, /from '\.\/BadgeRenderer\.mjs'/)
@@ -215,22 +229,132 @@ test('app imports PCB parsing and rendering from toolkit packages', async () => 
     assert.equal(await exists('tests/pcb-svg-renderer.test.mjs'), false)
 })
 
-/**
- * Verifies the repository folder has the requested app slug.
- */
-test('project folder is named pcb_styler_app', () => {
-    assert.equal(basename(fileURLToPath(root)), 'pcb_styler_app')
+/** Keep project identity independent of clone directory and worktree names. */
+test('source notices and the public link identify the PCB Styler repository', async () => {
+    const repository = 'https://github.com/SunboX/pcb_styler_app'
+    const notice = await readFile(new URL('NOTICE.md', root), 'utf8')
+    assert.ok(notice.includes(repository))
+    assert.ok(tags(await shell(), 'a').some((link) => link.href === repository))
 })
 
-/**
- * Verifies the topbar file picker labels supported board and project inputs.
- */
-test('topbar open button names KiCad Altium and project files', async () => {
-    const source = await readFile(new URL('src/index.html', root), 'utf8')
+/** Verify every visible picker points at the right hidden file input. */
+test('landing and editor accept local board, project ZIP and folder inputs', async () => {
+    const html = await shell()
+    const inputs = tags(html, 'input')
+    const file = inputs.find((input) => input.id === 'fileInput')
+    const folder = inputs.find((input) => input.id === 'folderInput')
+    assert.equal(file.type, 'file')
+    assert.equal(folder.type, 'file')
+    assert.ok('webkitdirectory' in folder && 'multiple' in folder)
+    const accepted = file.accept
+        .toLowerCase()
+        .split(',')
+        .map((ext) => ext.trim())
+    for (const ext of ['.kicad_pcb', '.pcbdoc', '.zip'])
+        assert.ok(accepted.includes(ext))
+    const pickers = tags(html, 'button').map((button) => button['data-pick'])
+    assert.ok(pickers.filter((target) => target === file.id).length >= 2)
+    assert.ok(pickers.includes(folder.id))
+    assert.match(html, /id="intakeStatus"/)
+})
 
-    assert.match(source, />\s*Open KiCad, Altium, or Project ZIP\s*</)
-    assert.match(source, /accept="[^"]*\.PcbDoc/)
-    assert.doesNotMatch(source, />\s*Open KiCad file\s*</)
+/** Both example buttons should load bundled boards and use the same style choices as the editor. */
+test('example projects, artwork and shared color schemes are available locally', async () => {
+    const html = await shell()
+    const buttons = tags(html, 'button')
+    const examples = buttons
+        .map((button) => button['data-example'])
+        .filter(Boolean)
+    assert.ok(examples.some((name) => /\.kicad_pcb$/i.test(name)))
+    assert.ok(examples.some((name) => /\.pcbdoc$/i.test(name)))
+    for (const file of examples) {
+        assert.match(file, /^[\w.-]+$/)
+        assert.ok(await exists('src/demo/' + file), file)
+    }
+    const artwork = tags(html, 'img').find((image) =>
+        image.src.startsWith('/demo/')
+    )
+    assert.ok(await exists('src' + artwork.src))
+    const schemes = buttons.filter((button) => button['data-palette'])
+    const values = tags(html, 'option').map((option) => option.value)
+    assert.ok(schemes.length >= 2)
+    assert.equal(
+        schemes.filter((button) => button['aria-pressed'] === 'true').length,
+        1
+    )
+    for (const scheme of schemes) {
+        const name = scheme['data-palette']
+        assert.ok(values.includes(name))
+        assert.equal(StylePresets.identify(StylePresets.create(name)), name)
+    }
+})
+
+/** The initial icon set must render from the document with no CDN dependency. */
+test('all SVG icons use local symbols and app styles use local assets', async () => {
+    const html = await shell()
+    const icons = tags(html, 'symbol').map((symbol) => '#' + symbol.id)
+    const uses = tags(html, 'use')
+    assert.ok(icons.length && uses.length)
+    assert.equal(new Set(icons).size, icons.length)
+    for (const use of uses) {
+        assert.ok(
+            icons.includes(use.href),
+            'Unresolved or external icon ' + use.href
+        )
+    }
+    for (const name of ['script', 'img', 'link']) {
+        for (const tag of tags(html, name)) {
+            const url = tag.src || tag.href
+            if (url)
+                assert.equal(
+                    new URL(url, 'https://pcb-styler.app').origin,
+                    'https://pcb-styler.app'
+                )
+        }
+    }
+    const styles = await readdir(new URL('src/styles/', root))
+    for (const file of [
+        'style.css',
+        ...styles
+            .filter((file) => file.endsWith('.css'))
+            .map((file) => 'styles/' + file)
+    ]) {
+        const css = await readFile(new URL('src/' + file, root), 'utf8')
+        assert.doesNotMatch(
+            css,
+            /(?:@import\s+|url\(\s*)['"]?(?:https?:)?\/\//i,
+            file
+        )
+    }
+})
+
+/** Theme and language choices must stay available across both views. */
+test('shared header includes DE and EN, theme switch and local help', async () => {
+    const html = await shell()
+    const header = html.match(/<header\b[^>]*>(.*?)<\/header\s*>/)?.[1]
+    assert.ok(header)
+    assert.match(header, /id="locale"/)
+    assert.deepEqual(
+        tags(header, 'option')
+            .map((item) => item.value)
+            .sort(),
+        ['de', 'en']
+    )
+    assert.match(header, /id="themeSwitch"/)
+    assert.match(header, /id="showHelp"/)
+    assert.ok(tags(html, 'dialog').some((dialog) => dialog.id === 'help'))
+    assert.match(html, /data-label-de=/)
+    assert.match(html, /data-de=/)
+    const view = await readFile(new URL('src/ui/AppView.mjs', root), 'utf8')
+    assert.match(view, /['"]styler-language['"]/)
+    assert.match(view, /ViewMessages/)
+    const controls = await readFile(
+        new URL('src/ui/StylerShell.mjs', root),
+        'utf8'
+    )
+    assert.match(controls, /['"]styler-language['"]/)
+    const main = await readFile(new URL('src/main.mjs', root), 'utf8')
+    assert.match(main, /new StylerShell\s*\(/)
 })
 
 /**
@@ -240,7 +364,7 @@ test('project uses the PCB Styler name', async () => {
     const pkg = JSON.parse(
         await readFile(new URL('package.json', root), 'utf8')
     )
-    const indexSource = await readFile(new URL('src/index.html', root), 'utf8')
+    const indexSource = await shell()
     const readme = await readFile(new URL('README.md', root), 'utf8')
     const spec = await readFile(
         new URL('spec/web-app-specification.md', root),
@@ -252,9 +376,9 @@ test('project uses the PCB Styler name', async () => {
     assert.match(pkg.description, /PCB styler/i)
     assert.match(
         indexSource,
-        /<title>PCB Styler - KiCad and Altium PCB Assembly Views<\/title>/
+        /<title>\s*PCB Styler\b[^<]*KiCad[^<]*Altium[^<]*<\/title\s*>/
     )
-    assert.match(indexSource, /<h1>PCB Styler<\/h1>/)
+    assert.match(indexSource, /<h1\b[^>]*>\s*PCB Styler\s*<\/h1\s*>/)
     assert.match(readme, /^# PCB Styler/m)
     assert.match(spec, /^# PCB Styler Specification/m)
     assert.match(agents, /Repository: `PCB Styler` web application\./)
@@ -267,20 +391,21 @@ test('project uses the PCB Styler name', async () => {
  * Verifies the deployed browser shell exposes crawl-safe SEO metadata.
  */
 test('browser shell declares indexable canonical metadata', async () => {
-    const source = await readFile(new URL('src/index.html', root), 'utf8')
+    const source = await shell()
 
     assert.match(
         source,
-        /<title>PCB Styler - KiCad and Altium PCB Assembly Views<\/title>/
+        /<title>\s*PCB Styler\b[^<]*KiCad[^<]*Altium[^<]*<\/title\s*>/
     )
-    assert.match(source, /<meta\s+name="description"\s+content="[^"]+"/)
-    assert.match(
-        source,
-        /<meta\s+name="robots"\s+content="index, follow"\s*\/>/
+    const meta = tags(source, 'meta')
+    assert.ok(meta.find((tag) => tag.name === 'description')?.content)
+    assert.equal(
+        meta.find((tag) => tag.name === 'robots')?.content,
+        'index, follow'
     )
-    assert.match(
-        source,
-        /<link\s+rel="canonical"\s+href="https:\/\/pcb-styler\.app\/"\s*\/>/
+    assert.equal(
+        tags(source, 'link').find((link) => link.rel === 'canonical')?.href,
+        'https://pcb-styler.app/'
     )
     assert.doesNotMatch(source, /noindex/i)
 })
@@ -303,8 +428,8 @@ test('crawler control files allow app indexing', async () => {
  * Verifies the left sidebar no longer carries the board drop prompt.
  */
 test('left sidebar omits the board drop zone', async () => {
-    const source = await readFile(new URL('src/index.html', root), 'utf8')
-    const leftPanel = extractHtmlBlock(source, '<aside class="side-panel">')
+    const source = await shell()
+    const leftPanel = aside(source, 'side-panel')
 
     assert.doesNotMatch(source, /id="dropZone"/)
     assert.doesNotMatch(leftPanel, /class="drop-zone"/)
@@ -322,16 +447,28 @@ test('center PCB canvas is the board drop target', async () => {
     assert.match(source, /#canvasNode\?\.addEventListener\('drop'/)
 })
 
-/**
- * Verifies the empty canvas advertises clickability.
- */
-test('empty PCB canvas shows the click cursor', async () => {
-    const styles = await readFile(
-        new URL('src/styles/10-layout.css', root),
-        'utf8'
+/** Verify the canvas toolbar is independent of the two inspector panels. */
+test('board view has side selection, zoom, fit and expand controls', async () => {
+    const html = await shell()
+    const start = html.indexOf('id="layerColorControls"')
+    const end = html.indexOf(aside(html, 'action-panel'))
+    assert.ok(start >= 0 && end > start)
+    const viewer = html.slice(start, end)
+    assert.match(viewer, /id="pcbCanvas"/)
+    const buttons = tags(viewer, 'button')
+    for (const id of ['zoomIn', 'zoomOut', 'zoomValue', 'expand']) {
+        assert.ok(
+            buttons.some((button) => button.id === id && button['aria-label']),
+            id
+        )
+    }
+    assert.deepEqual(
+        buttons
+            .map((button) => button['data-side'])
+            .filter(Boolean)
+            .sort(),
+        ['back', 'front']
     )
-
-    assert.match(styles, /\.pcb-svg--empty\s*\{[^}]*cursor:\s*pointer;/s)
 })
 
 /**
@@ -350,7 +487,7 @@ test('layer transparency controls use only the range slider', async () => {
  * Verifies annotation tools and export controls live in the right sidebar.
  */
 test('annotation and export controls render in a right sidebar', async () => {
-    const source = await readFile(new URL('src/index.html', root), 'utf8')
+    const source = await shell()
     const badgeControls = await readFile(
         new URL('src/ui/BadgeControls.mjs', root),
         'utf8'
@@ -359,106 +496,107 @@ test('annotation and export controls render in a right sidebar', async () => {
         new URL('src/ui/AppView.mjs', root),
         'utf8'
     )
-    const styles = await readFile(
-        new URL('src/styles/10-layout.css', root),
-        'utf8'
+    const leftPanel = aside(source, 'side-panel')
+    const rightPanel = aside(source, 'action-panel')
+    const rightControls = [
+        'highlightColorInput',
+        'clearHighlightsButton',
+        'addBadgeButton',
+        'badgeControls',
+        'badgeStyleControls',
+        'exportSvgButton',
+        'exportPngButton',
+        'exportProjectButton',
+        'hoveredComponentInfo'
+    ]
+    for (const id of rightControls) {
+        assert.ok(rightPanel.includes(`id="${id}"`), id)
+        assert.ok(!leftPanel.includes(`id="${id}"`), id)
+    }
+    assert.ok(
+        rightPanel.indexOf('id="exportProjectButton"') <
+            rightPanel.indexOf('id="hoveredComponentInfo"')
     )
-    const leftPanel = extractHtmlBlock(source, '<aside class="side-panel">')
-    const rightPanel = extractHtmlBlock(source, 'class="action-panel"')
-
-    assert.match(
-        styles,
-        /grid-template-columns:\s*minmax\(\s*260px,\s*320px\s*\)\s+minmax\(\s*0,\s*1fr\s*\)\s+minmax\(\s*260px,\s*320px\s*\)/
-    )
-    const hoveredIndex = rightPanel.indexOf('aria-label="Hovered component"')
-    const projectZipIndex = rightPanel.indexOf('Project ZIP')
-    const componentInfoStyles = extractCssBlock(styles, '.component-info')
-
-    assert.doesNotMatch(leftPanel, /aria-label="Component highlights"/)
-    assert.doesNotMatch(leftPanel, /aria-label="Badges"/)
-    assert.doesNotMatch(leftPanel, /aria-label="Export"/)
-    assert.notEqual(hoveredIndex, -1)
-    assert.notEqual(projectZipIndex, -1)
-    assert.ok(projectZipIndex < hoveredIndex)
-    assert.match(rightPanel, /aria-label="Component highlights"/)
-    assert.match(rightPanel, /aria-label="Hovered component"/)
-    assert.match(rightPanel, /id="hoveredComponentInfo"/)
-    assert.match(rightPanel, /aria-label="Badges"/)
-    assert.match(rightPanel, /aria-label="Export"/)
     assert.match(viewSource, /#hoveredComponentInfoNode/)
     assert.match(viewSource, /#renderHoveredComponentInfo/)
     assert.match(viewSource, /createElement\('dt'\)/)
     assert.match(viewSource, /createElement\('dd'\)/)
-    assert.match(componentInfoStyles, /border:\s*1px solid var\(--border\)/)
-    assert.match(componentInfoStyles, /background:\s*var\(--surface-strong\)/)
-    assert.match(componentInfoStyles, /border-radius:\s*var\(--radius\)/)
     assert.match(badgeControls, /data-badge-field'\)\s*!==\s*'rotation'/)
     assert.match(badgeControls, /Badge rotation/)
-    assert.match(rightPanel, /id="exportProjectButton"/)
-    assert.match(rightPanel, />\s*Project ZIP\s*</)
+    assert.match(rightPanel, /Project\s+ZIP/i)
 })
 
-/**
- * Verifies file metadata appears below layer controls in the left sidebar.
- */
-test('file metadata appears below layer controls', async () => {
-    const source = await readFile(new URL('src/index.html', root), 'utf8')
-    const leftPanel = extractHtmlBlock(source, '<aside class="side-panel">')
-    const layersIndex = leftPanel.indexOf('aria-label="Layer styles"')
-    const activeFileIndex = leftPanel.indexOf('Active file')
-    const summaryIndex = leftPanel.indexOf('id="boardSummary"')
-
-    assert.notEqual(layersIndex, -1)
-    assert.notEqual(activeFileIndex, -1)
-    assert.notEqual(summaryIndex, -1)
-    assert.ok(layersIndex < activeFileIndex)
-    assert.ok(activeFileIndex < summaryIndex)
+/** File information belongs in the shared status bar under the editor. */
+test('layer controls and file status are separate and ordered', async () => {
+    const source = await shell()
+    const left = aside(source, 'side-panel')
+    for (const id of [
+        'renderPresetControls',
+        'stylePalette',
+        'layerColorControls'
+    ]) {
+        assert.ok(left.includes(`id="${id}"`), id)
+    }
+    const status = source.indexOf('class="file-status"')
+    assert.ok(status > source.indexOf(aside(source, 'action-panel')))
+    const bar = source.slice(status, source.indexOf('<footer'))
+    for (const id of ['activeFileName', 'boardSummary', 'statusMessage']) {
+        assert.ok(bar.includes(`id="${id}"`), id)
+    }
+    assert.ok(
+        tags(bar, 'p').some(
+            (node) => node.id === 'statusMessage' && node.role === 'status'
+        )
+    )
 })
 
-/**
- * Verifies the page exposes an ecadforge-style imprint footer.
- */
-test('app shell renders imprint footer with version binding', async () => {
-    const source = await readFile(new URL('src/index.html', root), 'utf8')
-    const mainSource = await readFile(new URL('src/main.mjs', root), 'utf8')
-    const styles = await readFile(
-        new URL('src/styles/10-layout.css', root),
-        'utf8'
+/** Verify the footer remains navigable with JavaScript disabled. */
+test('legal footer links real localized pages, settings, contacts and the app version', async () => {
+    const source = await shell()
+    const main = await readFile(new URL('src/main.mjs', root), 'utf8')
+    const view = await readFile(new URL('src/ui/AppView.mjs', root), 'utf8')
+    assert.match(main, /new LegalDialogController\s*\(/)
+    const footer = source.match(/<footer\b[^>]*>(.*?)<\/footer\s*>/)?.[1]
+    assert.ok(footer)
+    const links = tags(footer, 'a')
+    const sitemap = await readFile(new URL('src/sitemap.xml', root), 'utf8')
+    for (const page of ['impressum', 'terms', 'refunds', 'privacy']) {
+        const href = `/${page}.html`
+        const link = links.find((link) => link.href === href)
+        assert.ok(
+            link && 'data-legal-document' in link && link['data-de'],
+            href
+        )
+        assert.ok(sitemap.includes(`https://pcb-styler.app${href}`), href)
+        const doc = await readFile(new URL('src' + href, root), 'utf8')
+        assert.ok(doc.includes('PCB Styler'))
+        assert.match(doc, /lang="de"/)
+        assert.match(doc, /lang="en"/)
+    }
+    const imprint = await readFile(new URL('src/impressum.html', root), 'utf8')
+    assert.match(imprint, /Andr(?:é|&eacute;)\s+Fiedler/)
+    assert.match(imprint, /R(?:ä|&auml;)delstra(?:ß|&szlig;)e\s+7/)
+    assert.ok(links.some((link) => link.href === 'mailto:mail@andrefiedler.de'))
+    assert.ok(
+        links.some(
+            (link) => link.href === 'https://mastodon.social/@sonnenkiste'
+        )
     )
-    const viewSource = await readFile(
-        new URL('src/ui/AppView.mjs', root),
-        'utf8'
+    assert.ok(
+        tags(footer, 'button').some(
+            (item) => item.id === 'analyticsSettings' && item['data-de']
+        )
     )
-    const footerStyles = extractCssBlock(styles, '.page-footer')
-    const footerCardStyles = extractCssBlock(styles, '.footer-card')
-    const footerSloganStyles = extractCssBlock(styles, '.footer-slogan')
-
-    assert.match(source, /<footer class="page-footer"/)
-    assert.match(source, /class="footer-card"/)
-    assert.match(source, />\s*Imprint\s*</)
-    assert.match(source, /class="footer-slogan"/)
-    assert.match(source, />\s*Build and hostet in Germany\s*</)
-    assert.match(source, /Responsible for this website/)
-    assert.match(source, /Andr(?:é|&eacute;) Fiedler/)
-    assert.match(source, /R(?:ä|&auml;)delstra(?:ß|&szlig;)e 7/)
-    assert.match(source, /href="mailto:mail@andrefiedler\.de"/)
-    assert.match(source, /id="footerAppVersion"/)
-    assert.match(source, /data-app-version/)
-    assert.doesNotMatch(source, /id="appVersion"/)
-    assert.doesNotMatch(source, /class="version-pill"/)
-    assert.equal(source.match(/data-app-version/g)?.length, 1)
-    assert.match(source, /https:\/\/github\.com\/SunboX/)
-    assert.match(source, /https:\/\/mastodon\.social\/@sonnenkiste/)
-    assert.match(viewSource, /querySelectorAll\('\[data-app-version\]'\)/)
-    assert.match(mainSource, /\/api\/app-meta/)
-    assert.match(mainSource, /\/api\/app-meta\.php/)
-    assert.match(footerStyles, /background:\s*var\(--surface\)/)
-    assert.doesNotMatch(footerStyles, /background:\s*var\(--page\)/)
-    assert.match(footerSloganStyles, /justify-self:\s*center/)
-    assert.match(footerSloganStyles, /text-align:\s*center/)
-    assert.doesNotMatch(footerCardStyles, /linear-gradient/)
-    assert.doesNotMatch(footerCardStyles, /border-radius/)
-    assert.doesNotMatch(footerCardStyles, /border:\s*1px/)
+    assert.equal(source.match(/\bdata-app-version\b/g)?.length, 1)
+    assert.ok(
+        tags(footer, 'span').some(
+            (item) =>
+                item.id === 'footerAppVersion' && 'data-app-version' in item
+        )
+    )
+    assert.match(view, /\[data-app-version\]/)
+    assert.match(main, /\/api\/app-meta/)
+    assert.match(main, /\/api\/app-meta\.php/)
 })
 
 /**
@@ -482,38 +620,37 @@ test('app registers early WebMCP tools at bootstrap', async () => {
     assert.match(bridgeSource, /pcb_styler_get_state/)
     assert.match(bridgeSource, /pcb_styler_export_png/)
     assert.match(specSource, /WebMCP/)
-    assert.match(specSource, /transparent PNG/)
+    assert.match(specSource, /transparent\s+PNG/i)
 })
 
-/**
- * Extracts a top-level aside block starting at a known marker.
- * @param {string} source
- * @param {string} marker
- * @returns {string}
- */
-function extractHtmlBlock(source, marker) {
-    const start = source.indexOf(marker)
-    assert.notEqual(start, -1, 'Missing marker: ' + marker)
-
-    const close = source.indexOf('</aside>', start)
-    assert.notEqual(close, -1, 'Missing aside close for: ' + marker)
-
-    return source.slice(start, close + '</aside>'.length)
+/** Normalize formatting whitespace in static markup before comparing structure. */
+async function shell() {
+    return (await readFile(new URL('src/index.html', root), 'utf8')).replace(
+        /\s+/g,
+        ' '
+    )
 }
 
-/**
- * Extracts one simple CSS rule block for structure assertions.
- * @param {string} source
- * @param {string} selector
- * @returns {string}
- */
-function extractCssBlock(source, selector) {
-    const start = source.indexOf(selector + ' {')
-    assert.notEqual(start, -1, 'Missing CSS selector: ' + selector)
+/** Collect attributes of a simple static tag regardless of line breaks or attribute order. */
+function tags(source, name) {
+    const opening = new RegExp(`<${name}\\b([^>]*)>`, 'gi')
+    return Array.from(source.matchAll(opening), ([, attributes]) =>
+        Object.fromEntries(
+            Array.from(
+                attributes.matchAll(/\s+([\w:-]+)(?:="([^"]*)")?/g),
+                ([, key, value]) => [key, value ?? '']
+            )
+        )
+    )
+}
 
-    const open = source.indexOf('{', start)
-    const close = source.indexOf('}', open)
-    assert.notEqual(close, -1, 'Missing CSS close for: ' + selector)
-
-    return source.slice(start, close + 2)
+/** Extract the requested top-level aside, allowing additional attributes. */
+function aside(source, name) {
+    const block = source
+        .match(/<aside\b[^>]*>.*?<\/aside\s*>/g)
+        ?.find((item) =>
+            tags(item, 'aside')[0].class?.split(' ').includes(name)
+        )
+    assert.ok(block, 'Missing aside ' + name)
+    return block
 }

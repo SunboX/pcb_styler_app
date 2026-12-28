@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { BadgeStyle } from './BadgeStyle.mjs'
+import { ViewMessages } from './ViewMessages.mjs'
 
 /**
  * Handles badge list, badge style controls, and SVG badge dragging.
@@ -9,6 +10,7 @@ import { BadgeStyle } from './BadgeStyle.mjs'
 export class BadgeControls {
     /** @type {Document} */
     #document
+    #messages
 
     /** @type {HTMLElement | null} */
     #canvasNode
@@ -28,6 +30,7 @@ export class BadgeControls {
      */
     constructor(documentRef, nodes) {
         this.#document = documentRef
+        this.#messages = new ViewMessages(documentRef)
         this.#canvasNode = nodes.canvasNode
         this.#addButton = nodes.addButton
         this.#listNode = nodes.listNode
@@ -43,6 +46,35 @@ export class BadgeControls {
         const hasBoard = Boolean(snapshot.board)
         this.#renderBadgeList(hasBoard, snapshot.badges || [])
         this.#renderBadgeStyle(hasBoard, snapshot.badgeStyle)
+    }
+
+    /** Preserves in-progress text, cursor position and rotation values on language changes. */
+    refreshLanguage() {
+        if (!this.#listNode) return
+        const empty = this.#listNode.querySelector('.badge-empty')
+        if (empty) empty.textContent = this.#messages.text(empty.dataset.label)
+        for (const row of this.#listNode.querySelectorAll('[data-badge-row]')) {
+            this.#localizeRow(row)
+        }
+    }
+
+    /** Updates the text and accessible names without recreating a badge row. */
+    #localizeRow(row) {
+        const text = row.querySelector('[data-badge-field="text"]')
+        const rotation = row.querySelector('[data-badge-field="rotation"]')
+        const remove = row.querySelector('[data-badge-action="remove"]')
+        text.setAttribute('aria-label', this.#messages.text('Badge text'))
+        rotation.parentElement.firstChild.textContent =
+            this.#messages.text('Rotation')
+        rotation.setAttribute(
+            'aria-label',
+            this.#messages.text('Badge rotation')
+        )
+        remove.textContent = this.#messages.text('Remove')
+        remove.setAttribute(
+            'aria-label',
+            this.#messages.removeBadge(row.dataset.badgeRow)
+        )
     }
 
     /**
@@ -250,7 +282,6 @@ export class BadgeControls {
         input.value = String(badge.text ?? '')
         input.setAttribute('data-badge-id', id)
         input.setAttribute('data-badge-field', 'text')
-        input.setAttribute('aria-label', 'Badge text')
         label.append(input)
 
         const rotationLabel = this.#document.createElement('label')
@@ -266,18 +297,16 @@ export class BadgeControls {
         rotation.value = String(Number(badge.rotation) || 0)
         rotation.setAttribute('data-badge-id', id)
         rotation.setAttribute('data-badge-field', 'rotation')
-        rotation.setAttribute('aria-label', 'Badge rotation')
         rotationLabel.append(rotation)
 
         const remove = this.#document.createElement('button')
         remove.className = 'button button-secondary button-compact'
         remove.type = 'button'
-        remove.textContent = 'Remove'
         remove.setAttribute('data-badge-id', id)
         remove.setAttribute('data-badge-action', 'remove')
-        remove.setAttribute('aria-label', 'Remove badge ' + id)
 
         row.append(label, rotationLabel, remove)
+        this.#localizeRow(row)
         return row
     }
 
@@ -324,7 +353,8 @@ export class BadgeControls {
     #createEmptyState(hasBoard) {
         const node = this.#document.createElement('span')
         node.className = 'badge-empty'
-        node.textContent = hasBoard ? 'No badges' : 'Open a board first'
+        node.dataset.label = hasBoard ? 'No badges' : 'Open a board first'
+        node.textContent = this.#messages.text(node.dataset.label)
         return node
     }
 

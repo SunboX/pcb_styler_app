@@ -4,4 +4,16 @@
         <loc>https://pcb-styler.app/</loc>
         <changefreq>monthly</changefreq>
     </url>
+    <url>
+        <loc>https://pcb-styler.app/impressum.html</loc>
+    </url>
+    <url>
+        <loc>https://pcb-styler.app/terms.html</loc>
+    </url>
+    <url>
+        <loc>https://pcb-styler.app/refunds.html</loc>
+    </url>
+    <url>
+        <loc>https://pcb-styler.app/privacy.html</loc>
+    </url>
 </urlset>

@@ -7,16 +7,12 @@ import test from 'node:test'
 
 const root = new URL('../', import.meta.url)
 
-test('index html embeds centralized analytics tracker', async () => {
+test('app binds analytics settings without loading a third-party script in HTML', async () => {
     const html = await readFile(new URL('src/index.html', root), 'utf8')
-
-    assert.match(
-        html,
-        /src="https:\/\/analytics\.andrefiedler\.de\/tracker\.js"/
-    )
-    assert.match(html, /data-site="pcb_styler_app"/)
-    assert.match(html, /defer/)
-    assert.doesNotMatch(html, /data-auto="false"/)
+    const main = await readFile(new URL('src/main.mjs', root), 'utf8')
+    assert.doesNotMatch(html, /analytics\.andrefiedler\.de/)
+    assert.match(html, /id="analyticsSettings"/)
+    assert.match(main, /initializeAnalyticsConsent\(/)
 })
 
 test('getting started docs include analytics site registration values', async () => {

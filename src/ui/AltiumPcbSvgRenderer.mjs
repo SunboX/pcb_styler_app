@@ -5,7 +5,7 @@ import {
     PcbEdgeFacingGlyphNormalizer,
     PcbFootprintPrimitiveSelector,
     PcbSvgRenderer as ToolkitAltiumPcbSvgRenderer
-} from 'altium-toolkit/renderers'
+} from 'altium-toolkit/extensions'
 import {
     buildComponentPadOwnershipBounds,
     buildComponentVisualBounds,
@@ -41,6 +41,8 @@ export class AltiumPcbSvgRenderer {
     constructor(renderer = ToolkitAltiumPcbSvgRenderer) {
         this.#decorator = new PcbSvgRendererDecorator({
             renderer: createToolkitAdapter(renderer),
+            // The editor and SVG export only consume visible primitives.
+            baseOptions: () => ({ includeSemanticMetadata: false }),
             layerRules: altiumLayerRules,
             highlightableClasses: [
                 'pcb-component__body',
@@ -75,20 +77,8 @@ export class AltiumPcbSvgRenderer {
                     helpers
                 )
             },
-            afterLayerStyles(markup, _board, _options, context, helpers) {
-                const textStyledMarkup = markup.replace(
-                    /<text\b[^>]*>/gu,
-                    (tag) =>
-                        helpers.applySvgStyle(tag, context.styles.silkscreen, {
-                            fill: true,
-                            stroke: false
-                        })
-                )
-                return AltiumKicadPreviewStyles.apply(
-                    textStyledMarkup,
-                    _options,
-                    helpers
-                )
+            afterLayerStyles(markup, _board, options, _context, helpers) {
+                return AltiumKicadPreviewStyles.apply(markup, options, helpers)
             },
             overlayRenderer(board, _options, _context, helpers) {
                 const components = Array.isArray(board?.pcb?.components)
@@ -179,30 +169,36 @@ const altiumLayerRules = [
         stroke: true
     },
     {
-        classNames: [
-            'pcb-track',
-            'pcb-arc',
-            'pcb-footprint-track',
-            'pcb-footprint-arc'
-        ],
+        classNames: ['pcb-track', 'pcb-arc'],
         styleKey: 'traces',
         fill: false,
         stroke: true
     },
     {
-        classNames: [
-            'pcb-polygon',
-            'pcb-fill',
-            'pcb-region',
-            'pcb-footprint-fill',
-            'pcb-footprint-region'
-        ],
+        classNames: ['pcb-polygon', 'pcb-fill', 'pcb-region'],
         styleKey: 'zones',
         fill: true,
         stroke: true
     },
     {
-        classNames: ['pcb-component__body'],
+        classNames: ['pcb-footprint-track', 'pcb-footprint-arc'],
+        styleKey: 'silkscreen',
+        fill: false,
+        stroke: true
+    },
+    {
+        // Style the artwork group, leaving the black/white knockout mask intact.
+        classNames: ['pcb-text'],
+        styleKey: 'silkscreen',
+        fill: true,
+        stroke: false
+    },
+    {
+        classNames: [
+            'pcb-component__body',
+            'pcb-footprint-fill',
+            'pcb-footprint-region'
+        ],
         styleKey: 'silkscreen',
         fill: true,
         stroke: true
@@ -223,7 +219,15 @@ function createToolkitAdapter(renderer) {
          * @returns {string}
          */
         render(board, options) {
-            return renderer.render(board || {}, options)
+            // The toolkit also emits two flat production-layer groups.
+            // These include the opposite overlay and paste/solder openings,
+            // which would otherwise paint black over the assembly artwork.
+            return renderer
+                .render(board || {}, options)
+                .replace(
+                    /<g class="pcb-(?:detail|pad-mask)-layers">[\s\S]*?<\/g>/gu,
+                    ''
+                )
         }
     }
 }

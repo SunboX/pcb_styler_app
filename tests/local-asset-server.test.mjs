@@ -18,8 +18,7 @@ test('local asset server serves versioned browser module graph', async (t) => {
     const pkg = JSON.parse(packageRaw)
     const app = createLocalAssetApp({
         projectRoot: rootPath,
-        staticRoot: path.join(rootPath, 'src'),
-        vendorRoot: path.join(rootPath, 'node_modules')
+        staticRoot: path.join(rootPath, 'src')
     })
     const server = createServer(app)
 
@@ -60,51 +59,31 @@ test('local asset server serves versioned browser module graph', async (t) => {
     const mainSource = await mainResponse.text()
 
     assert.match(mainResponse.headers.get('cache-control') || '', /no-store/)
-    assert.match(
-        mainSource,
-        new RegExp('\\./AppController\\.mjs\\?v=' + pkg.version)
+    const chunk = mainSource.match(
+        /["']\.\/(chunks\/chunk-[A-Z0-9]+\.mjs)["']/u
     )
-
-    const altiumResponse = await fetch(
-        baseUrl + '/ui/AltiumPcbSvgRenderer.mjs?v=' + pkg.version
+    assert.ok(chunk)
+    const bundle = await fetch(baseUrl + '/' + chunk[1])
+    assert.equal(bundle.status, 200)
+    assert.match(bundle.headers.get('content-type'), /javascript/u)
+    assert.match(bundle.headers.get('cache-control'), /no-store/u)
+    assert.ok((await bundle.text()).length > 0)
+    const worker = await fetch(baseUrl + '/render-worker.mjs?v=' + pkg.version)
+    assert.equal(worker.status, 200)
+    assert.match(await worker.text(), /postMessage/u)
+    const privacy = await fetch(baseUrl + '/privacy.html')
+    assert.ok(
+        (await privacy.text()).includes('/legal/main.mjs?v=' + pkg.version)
     )
-    const altiumSource = await altiumResponse.text()
-
-    assert.match(
-        altiumSource,
-        new RegExp(
-            '/node_modules/altium-toolkit/src/renderers\\.mjs\\?v=' +
-                pkg.version
-        )
-    )
-
-    const altiumParserResponse = await fetch(
-        baseUrl + '/node_modules/altium-toolkit/src/parser.mjs?v=' + pkg.version
-    )
-    const altiumParserSource = await altiumParserResponse.text()
-
-    assert.equal(altiumParserResponse.status, 200)
-    assert.match(
-        altiumParserResponse.headers.get('cache-control') || '',
-        /no-store/
-    )
-    assert.match(
-        altiumParserSource,
-        new RegExp('\\./core/altium/AltiumParser\\.mjs\\?v=' + pkg.version)
-    )
-
-    const kicadParserResponse = await fetch(
-        baseUrl + '/node_modules/kicad-toolkit/src/parser.mjs?v=' + pkg.version
-    )
-    const kicadParserSource = await kicadParserResponse.text()
-
-    assert.equal(kicadParserResponse.status, 200)
-    assert.match(
-        kicadParserResponse.headers.get('cache-control') || '',
-        /no-store/
-    )
-    assert.match(
-        kicadParserSource,
-        new RegExp('\\./core/kicad/Geometry\\.mjs\\?v=' + pkg.version)
-    )
+    const legal = await fetch(baseUrl + '/legal/main.mjs')
+    assert.equal(legal.status, 200)
+    assert.match(legal.headers.get('content-type'), /javascript/u)
+    const css = await fetch(baseUrl + '/style.css')
+    assert.ok((await css.text()).includes('.css?v=' + pkg.version))
+    const licenses = await fetch(baseUrl + '/licenses.txt')
+    assert.match(await licenses.text(), /GNU AFFERO GENERAL PUBLIC LICENSE/u)
+    for (const file of ['/server.mjs', '/node_modules/fflate/esm/browser.js']) {
+        const result = await fetch(baseUrl + file)
+        assert.equal(result.status, 404)
+    }
 })

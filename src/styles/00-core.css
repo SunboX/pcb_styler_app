@@ -1,64 +1,232 @@
-/*
- * SPDX-FileCopyrightText: 2026 André Fiedler
- * SPDX-License-Identifier: AGPL-3.0-or-later
- */
+/* SPDX-FileCopyrightText: 2026 André Fiedler
+   SPDX-License-Identifier: AGPL-3.0-or-later */
 
+/* ECAD Forge shell palette. PCB colors are independent of chrome colors. */
 :root {
-    --page: #e7eaed;
-    --surface: #f7f8f9;
-    --surface-strong: #ffffff;
-    --ink: #171b20;
-    --muted: #5d6672;
-    --border: #c5cbd2;
-    --accent: #0a6f5b;
-    --accent-strong: #064f43;
-    --warning: #b45718;
-    --viewer: #0a0a0b;
+    color-scheme: light;
+    --bg: #fff;
+    --panel: #fff;
+    --surface: #f6f8fb;
+    --surface-strong: #fff;
+    --text: #0b1528;
+    --muted: #506078;
+    --border: #d6dde7;
+    --canvas: #f5f7fa;
+    --dot: #cdd7e3;
+    --art-shadow: #0e264b3b;
+    --button-orange: #e96212;
+    --button-orange-hover: #d15309;
+    --accent: #b94104;
+    --accent-soft: #fff0e6;
+    --start-hero: linear-gradient(104deg, #eff3f8, #e6edf6);
+    --start-heading: #131f32;
+    --start-text: #51627a;
+    --start-line: #c3ceda;
+    --start-blue: #386fd1;
+    --start-green: #148262;
+    --start-control: #ffffffc7;
+    --ink: var(--text);
     --radius: 8px;
+    --start-inset: max(5vw, (100vw - 81rem) / 2);
+    --font-ui:
+        -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui,
+        sans-serif;
 }
-
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #0c111a;
+    --panel: #101721;
+    --surface: #192330;
+    --surface-strong: #161f2c;
+    --text: #f1f5fb;
+    --muted: #a9b5c7;
+    --border: #303b4b;
+    --canvas: #090e16;
+    --dot: #233143;
+    --art-shadow: #0207128a;
+    --button-orange: #c65107;
+    --button-orange-hover: #ae4304;
+    --accent: #ff8b45;
+    --accent-soft: #392519;
+    --start-hero: linear-gradient(104deg, #132339, #101d30 53%, #122238);
+    --start-heading: #f9fbfe;
+    --start-text: #c5d0df;
+    --start-line: #94a4bb77;
+    --start-blue: #83b1ff;
+    --start-green: #67caa3;
+    --start-control: #ffffff07;
+    scrollbar-color: #445269 var(--panel);
+}
 * {
     box-sizing: border-box;
 }
-
-html,
 body {
+    font: 1rem/1.45 var(--font-ui);
     margin: 0;
-    min-height: 100%;
+    color: var(--text);
+    background: var(--bg);
+    accent-color: var(--accent);
+    -webkit-font-smoothing: antialiased;
 }
-
-body {
-    font-family:
-        Inter,
-        ui-sans-serif,
-        system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        'Segoe UI',
-        sans-serif;
-    color: var(--ink);
-    background: var(--page);
+h1,
+h2,
+h3,
+p {
+    margin: 0;
 }
-
+h1,
+h2,
+h3 {
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+}
 button,
 select,
 input {
     font: inherit;
+    color: inherit;
+    min-width: 0;
 }
-
 button,
-label {
-    user-select: none;
+select,
+input:not([type='text'], [type='number']) {
+    cursor: pointer;
 }
-
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
+button {
     border: 0;
+    background: none;
+    padding: 0;
+    letter-spacing: -0.014em;
+}
+button:disabled,
+input:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+a {
+    color: inherit;
+    text-decoration: none;
+}
+button,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+:is(button, a, select, input):focus:not(:focus-visible) {
+    outline: 0;
+}
+:is(button, a):focus-visible {
+    outline: none;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    color: var(--accent);
+}
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+[hidden] {
+    display: none !important;
+}
+.sprite {
+    position: absolute;
+    overflow: hidden;
+}
+.icon {
+    flex: none;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+.tool,
+.button,
+.brand,
+.locale,
+.toolbar,
+.topbar,
+.contacts {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+.tool,
+.button {
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0 0.7rem;
+    border-radius: var(--radius);
+    font-weight: 550;
+    white-space: nowrap;
+}
+.tool {
+    min-width: 2.5rem;
+    padding-inline: 0.5rem;
+}
+.tool:hover,
+.tool:focus-visible,
+.tool:focus-within {
+    color: var(--accent);
+    background: var(--surface);
+}
+.button {
+    border: 1px solid var(--border);
+    font-size: 0.92rem;
+    line-height: 1.2;
+}
+.button-primary,
+.button-primary:focus-visible {
+    background: var(--button-orange);
+    color: white;
+    border-color: transparent;
+    font-weight: 650;
+}
+.button-primary:hover:not(:disabled),
+.button-primary:focus-visible {
+    background: var(--button-orange-hover);
+}
+.button-secondary {
+    background: var(--panel);
+}
+.button-secondary:hover:not(:disabled) {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: currentColor;
+}
+.button-compact {
+    min-height: 2.1rem;
+    font-size: 0.81rem;
+}
+dialog::backdrop {
+    background: #08152883;
+    backdrop-filter: blur(4px);
+}
+#help {
+    width: min(32rem, 92vw);
+    max-height: 88dvh;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 12px 40px var(--art-shadow);
+    color: var(--text);
+    background: var(--panel);
+    padding: 1.45rem;
+}
+#help form {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+#help h2 {
+    font-size: 1.32rem;
+}
+#help h3 {
+    font-size: 1rem;
+    margin: 1.05rem 0 0.4rem;
+}
+#help p {
+    font-size: 0.94rem;
+    line-height: 1.55;
+    color: var(--muted);
 }

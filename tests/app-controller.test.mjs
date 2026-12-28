@@ -895,3 +895,53 @@ class FakeView {
 
     setStatus() {}
 }
+
+test('a late sample load cannot replace a newer file selection', async () => {
+    const view = new FakeView()
+    const state = new AppState()
+    let finish
+    const delayed = new Promise((resolve) => {
+        finish = resolve
+    })
+    const controller = new AppController({
+        state,
+        view,
+        renderer: new FakeRenderer(),
+        loader: {
+            loadFiles: async ([name]) =>
+                name === 'slow'
+                    ? delayed
+                    : { board: {}, sourceFileName: 'latest.kicad_pcb' }
+        }
+    })
+    await controller.init()
+    const first = controller.openFiles(['slow'])
+    await view.openFiles(['second'])
+    finish({ board: {}, sourceFileName: 'stale.kicad_pcb' })
+    await first
+    assert.equal(state.getSnapshot().sourceFileName, 'latest.kicad_pcb')
+})
+
+test('resetting after an invalid import invalidates pending board draws', async () => {
+    const view = new FakeView()
+    const state = new AppState({ board: {}, sourceFileName: 'old.kicad_pcb' })
+    const renderer = new AsyncFakeRenderer()
+    const controller = new AppController({
+        state,
+        view,
+        renderer,
+        loader: {
+            loadFiles: async () => {
+                throw new Error('Bad board')
+            }
+        }
+    })
+    await controller.init()
+    await view.openFiles(['invalid'])
+    const empty = view.lastSvg
+    for (const request of renderer.requests) request.resolve()
+    await renderer.settled()
+    assert.equal(view.lastSvg, empty)
+    assert.equal(state.getSnapshot().board, null)
+    assert.equal(state.getSnapshot().status, 'Bad board')
+})

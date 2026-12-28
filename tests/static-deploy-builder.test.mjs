@@ -2,226 +2,111 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict'
-import { access, mkdtemp, readFile, rm } from 'node:fs/promises'
-import { constants } from 'node:fs'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { StaticDeployBuilder } from '../src/StaticDeployBuilder.mjs'
+import { ServerAssetVersioner } from '../src/ServerAssetVersioner.mjs'
 
-const rootUrl = new URL('../', import.meta.url)
-const rootPath = fileURLToPath(rootUrl)
-const builderUrl = new URL('../src/StaticDeployBuilder.mjs', import.meta.url)
+const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 
-/**
- * Checks whether a repository file exists.
- * @param {URL} fileUrl
- * @returns {Promise<boolean>}
- */
-async function exists(fileUrl) {
-    try {
-        await access(fileUrl, constants.F_OK)
-        return true
-    } catch {
-        return false
-    }
-}
-
-/**
- * Imports a fresh copy of the static deploy builder.
- * @returns {Promise<typeof import('../src/StaticDeployBuilder.mjs')>}
- */
-async function importStaticDeployBuilder() {
-    return import(builderUrl.href + '?test=' + Date.now())
-}
-
-/**
- * Verifies the static deploy builder emits a cache-busted browser artifact
- * that can run on Apache/shared-hosting without the local Node server.
- */
-test('static deploy builder writes versioned Apache assets', async (t) => {
-    assert.equal(
-        await exists(builderUrl),
-        true,
-        'Missing src/StaticDeployBuilder.mjs'
-    )
-
-    const packageRaw = await readFile(
-        new URL('../package.json', import.meta.url)
-    )
-    const pkg = JSON.parse(packageRaw)
+/** Exercises the deployed artifact, including each browser entry point. */
+test('static deploy contains self-hosted browser bundles and legal pages', async (t) => {
     const outputRoot = await mkdtemp(
         path.join(tmpdir(), 'pcb-styler-static-deploy-')
     )
-    const { StaticDeployBuilder } = await importStaticDeployBuilder()
-
-    t.after(async () => {
-        await rm(outputRoot, { force: true, recursive: true })
-    })
-
-    await StaticDeployBuilder.build({
-        projectRoot: rootPath,
-        sourceRoot: path.join(rootPath, 'src'),
+    t.after(() => rm(outputRoot, { force: true, recursive: true }))
+    const { version } = await StaticDeployBuilder.build({
+        projectRoot,
+        sourceRoot: path.join(projectRoot, 'src'),
         outputRoot
     })
+    const read = (file) => readFile(path.join(outputRoot, file), 'utf8')
+    const index = await read('index.html')
 
-    const indexHtml = await readFile(
-        path.join(outputRoot, 'index.html'),
-        'utf8'
+    assert.ok(index.includes('/style.css?v=' + version))
+    assert.ok(index.includes('/main.mjs?v=' + version))
+    assert.ok(index.includes('/demo/copper.webp?v=' + version))
+    assert.doesNotMatch(index, /importmap|\/node_modules\//u)
+    assert.match(await read('style.css'), /@import\s+['"][^'"]+\.css\?v=/u)
+    for (const page of ['impressum', 'terms', 'privacy', 'refunds']) {
+        const html = await read(page + '.html')
+        assert.ok(html.includes('/styles/50-legal.css?v=' + version))
+        assert.ok(html.includes('/legal/main.mjs?v=' + version))
+        assert.ok(html.includes('/favicon.svg?v=' + version))
+    }
+    const rootFiles = await readdir(outputRoot)
+    for (const source of [
+        'node_modules',
+        'LocalAssetServer.mjs',
+        'server.mjs'
+    ]) {
+        assert.ok(!rootFiles.includes(source), source)
+    }
+    const chunks = (await readdir(path.join(outputRoot, 'chunks'))).map(
+        (file) => 'chunks/' + file
     )
-    const mainSource = await readFile(path.join(outputRoot, 'main.mjs'), 'utf8')
-    const controllerSource = await readFile(
-        path.join(outputRoot, 'AppController.mjs'),
-        'utf8'
+    assert.ok(chunks.length > 0)
+    const modules = [
+        'main.mjs',
+        'render-worker.mjs',
+        'legal/main.mjs',
+        ...chunks
+    ]
+    const graph = await Promise.all(modules.map(read))
+    for (const [index, source] of graph.entries()) {
+        // Worker and browser imports must resolve on a plain HTTP server
+        // without Node resolution, import maps or third-party CDNs.
+        for (const match of source.matchAll(
+            /(?:\}\s*from|\bimport(?:\s*\()?)\s*["']([^"']+)["']/gu
+        )) {
+            const url = new URL(
+                match[1],
+                'https://pcb-styler.app/' + modules[index]
+            )
+            assert.equal(url.origin, 'https://pcb-styler.app')
+            assert.ok(chunks.includes(url.pathname.slice(1)), match[1])
+        }
+    }
+    assert.ok(
+        graph.some((text) => text.includes('/render-worker.mjs?v=' + version))
     )
-    const htaccessSource = await readFile(
-        path.join(outputRoot, '.htaccess'),
-        'utf8'
-    )
-    const robotsSource = await readFile(
-        path.join(outputRoot, 'robots.txt'),
-        'utf8'
-    )
-    const sitemapSource = await readFile(
-        path.join(outputRoot, 'sitemap.xml'),
-        'utf8'
-    )
-
-    assert.match(indexHtml, new RegExp('/style\\.css\\?v=' + pkg.version))
-    assert.match(indexHtml, new RegExp('/main\\.mjs\\?v=' + pkg.version))
+    assert.match(graph[1], /postMessage/u)
     assert.match(
-        mainSource,
-        new RegExp('\\./AppController\\.mjs\\?v=' + pkg.version)
+        await read('licenses.txt'),
+        /GNU AFFERO GENERAL PUBLIC LICENSE/u
     )
-    assert.doesNotMatch(controllerSource, /from ['"]@sunbox\/kicad-toolkit/)
+    assert.match(await read('licenses.txt'), /Arjun Barrett/u)
+    assert.match(await read('.htaccess'), /Cache-Control.*no-store/u)
+    assert.match(await read('.htaccess'), /AddType text\/javascript \.mjs/u)
     assert.match(
-        controllerSource,
-        new RegExp('\\./core/ProjectArchive\\.mjs\\?v=' + pkg.version)
-    )
-    const boardLoaderSource = await readFile(
-        path.join(outputRoot, 'core', 'BoardFileLoader.mjs'),
-        'utf8'
-    )
-    const boardRendererSource = await readFile(
-        path.join(outputRoot, 'ui', 'BoardSvgRenderer.mjs'),
-        'utf8'
-    )
-    const altiumRendererSource = await readFile(
-        path.join(outputRoot, 'ui', 'AltiumPcbSvgRenderer.mjs'),
-        'utf8'
-    )
-    const altiumParserSource = await readFile(
-        path.join(
-            outputRoot,
-            'node_modules',
-            'altium-toolkit',
-            'src',
-            'parser.mjs'
-        ),
-        'utf8'
-    )
-    const kicadParserSource = await readFile(
-        path.join(
-            outputRoot,
-            'node_modules',
-            'kicad-toolkit',
-            'src',
-            'parser.mjs'
-        ),
-        'utf8'
-    )
-    const fflateBrowserSource = await readFile(
-        path.join(outputRoot, 'node_modules', 'fflate', 'esm', 'browser.js'),
-        'utf8'
-    )
-    const kicadRendererSource = await readFile(
-        path.join(outputRoot, 'ui', 'KicadPcbSvgRenderer.mjs'),
-        'utf8'
-    )
-    const decoratorSource = await readFile(
-        path.join(outputRoot, 'ui', 'PcbSvgRendererDecorator.mjs'),
-        'utf8'
-    )
-
-    assert.doesNotMatch(boardLoaderSource, /from ['"]kicad-toolkit\/parser['"]/)
-    assert.doesNotMatch(
-        boardRendererSource,
-        /from ['"]kicad-toolkit\/renderers['"]/
-    )
-    assert.doesNotMatch(
-        kicadRendererSource,
-        /from ['"]kicad-toolkit\/(?:parser|renderers)['"]/
-    )
-    assert.doesNotMatch(
-        boardLoaderSource,
-        /from ['"]altium-toolkit\/parser['"]/
-    )
-    assert.doesNotMatch(
-        boardRendererSource,
-        /from ['"]altium-toolkit\/renderers['"]/
-    )
-    assert.doesNotMatch(
-        altiumRendererSource,
-        /from ['"]altium-toolkit\/renderers['"]/
-    )
-    assert.match(
-        boardLoaderSource,
-        new RegExp(
-            '/node_modules/kicad-toolkit/src/parser\\.mjs\\?v=' + pkg.version
-        )
-    )
-    assert.match(
-        kicadRendererSource,
-        new RegExp(
-            '/node_modules/kicad-toolkit/src/renderers\\.mjs\\?v=' + pkg.version
-        )
-    )
-    assert.match(
-        kicadRendererSource,
-        new RegExp(
-            '/node_modules/kicad-toolkit/src/parser\\.mjs\\?v=' + pkg.version
-        )
-    )
-    assert.match(
-        boardLoaderSource,
-        new RegExp(
-            '/node_modules/altium-toolkit/src/parser\\.mjs\\?v=' + pkg.version
-        )
-    )
-    assert.match(
-        altiumRendererSource,
-        new RegExp(
-            '/node_modules/altium-toolkit/src/renderers\\.mjs\\?v=' +
-                pkg.version
-        )
-    )
-    assert.match(
-        altiumParserSource,
-        new RegExp('\\./core/altium/AltiumParser\\.mjs\\?v=' + pkg.version)
-    )
-    assert.match(
-        kicadParserSource,
-        new RegExp('\\./core/kicad/Geometry\\.mjs\\?v=' + pkg.version)
-    )
-    assert.match(fflateBrowserSource, /function/)
-    assert.match(
-        decoratorSource,
-        new RegExp('\\./RenderPalette\\.mjs\\?v=' + pkg.version)
-    )
-    assert.match(
-        decoratorSource,
-        new RegExp('\\./BadgeRenderer\\.mjs\\?v=' + pkg.version)
-    )
-    assert.match(
-        decoratorSource,
-        new RegExp('\\./ComponentHighlight\\.mjs\\?v=' + pkg.version)
-    )
-    assert.match(htaccessSource, /Cache-Control/)
-    assert.match(htaccessSource, /no-store/)
-    assert.match(robotsSource, /^Allow: \/$/m)
-    assert.match(
-        robotsSource,
+        await read('robots.txt'),
         /^Sitemap: https:\/\/pcb-styler\.app\/sitemap\.xml$/m
     )
-    assert.match(sitemapSource, /<loc>https:\/\/pcb-styler\.app\/<\/loc>/)
+    assert.match(
+        await read('sitemap.xml'),
+        /<loc>https:\/\/pcb-styler\.app\/<\/loc>/u
+    )
+})
+
+/** Versioning must never mutate fragments, remote URLs, or embedded data. */
+test('HTML and CSS cache keys are local, idempotent and preserve URL fragments', () => {
+    const html =
+        '<use href="#chip"/><img src="/board.svg?lang=en&v=0#layer"/><a href="/terms.html"/><a href="//example.org/a.js"/>'
+    const rewritten = ServerAssetVersioner.rewriteHtmlDocument(html, '2')
+    assert.equal(rewritten, html.replace('v=0', 'v=2'))
+    assert.equal(
+        ServerAssetVersioner.rewriteHtmlDocument(rewritten, '2'),
+        rewritten
+    )
+    const css =
+        '@import "./legal.css";src:url(./font.woff2);mask:url(#icon);mask:url("data:image/svg+xml,text");background:url(https://example.org/a.png)'
+    assert.equal(
+        ServerAssetVersioner.rewriteStylesheet(css, '2'),
+        css
+            .replace('./legal.css', './legal.css?v=2')
+            .replace('./font.woff2', './font.woff2?v=2')
+    )
 })
