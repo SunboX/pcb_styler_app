@@ -6,6 +6,7 @@ import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
 import {
+    PcbScene3dCopperFactory,
     PcbScene3dDrillVoidFactory,
     PcbScene3dRuntimeBoardMeshes
 } from 'pcb-scene3d-viewer/scene3d'
@@ -65,6 +66,54 @@ test('A 3D color update leaves component finishes alone and colors covered coppe
     }
     const palette = StudioAppearance.palette({ ...style, fills: style.tracks })
     assert.notEqual(palette.coveredTrackColor, palette.coveredFillColor)
+})
+
+test('Tracks lie on top of crossed pours in every scheme, also with equal starting colors', () => {
+    const layers = [1, 32]
+    const detail = {
+        tracks: layers.map((layerId) => ({
+            layerId,
+            x1: -40,
+            y1: 0,
+            x2: 40,
+            y2: 0,
+            width: 8
+        })),
+        fills: layers.map((layerId) => ({
+            layerId,
+            x1: -20,
+            y1: -20,
+            x2: 20,
+            y2: 20
+        }))
+    }
+    const { jade } = StudioControls.palettes
+    for (const style of [
+        ...Object.values(StudioControls.palettes),
+        { ...jade, fills: jade.tracks }
+    ]) {
+        const group = PcbScene3dCopperFactory.buildMaskCoveredGroup(
+            THREE,
+            detail,
+            30,
+            -30,
+            (x, y) => ({ x, y }),
+            StudioAppearance.palette(style)
+        )
+        group.updateMatrixWorld(true)
+        const heights = (kind) =>
+            group
+                .getObjectsByProperty('name', 'mask-covered-copper-' + kind)
+                .map((mesh) => new THREE.Box3().setFromObject(mesh, true))
+                .map(({ min, max }) => Math.max(max.z, -min.z))
+        const tracks = heights('tracks')
+        const fills = heights('fills')
+        assert.equal(tracks.length, 2)
+        assert.equal(fills.length, 2)
+        // In one plane, the rounding of the depth would mix both colors.
+        for (const [face, height] of tracks.entries())
+            assert.ok(height - fills[face] > 0.01, `${height} ${fills[face]}`)
+    }
 })
 
 test('Switching schemes recolors the laminate and drills without adding outlines or changing plating', () => {
