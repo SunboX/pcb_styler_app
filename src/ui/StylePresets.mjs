@@ -37,9 +37,16 @@ export class StylePresets {
 
     /** Identify presets even when restoring layer data from a project ZIP. */
     static identify(styles) {
-        const actual = JSON.stringify(RenderPalette.resolveStyles(styles))
+        // Saved layer objects and newly created styles can have different key orders.
+        const actual = RenderPalette.resolveStyles(styles)
         for (const name of ['default', ...Object.keys(presets)]) {
-            if (JSON.stringify(this.create(name)) === actual) return name
+            const expected = this.create(name)
+            const matches = Object.entries(expected).every(([key, fields]) =>
+                Object.entries(fields).every(
+                    ([field, value]) => actual[key][field] === value
+                )
+            )
+            if (matches) return name
         }
         return 'custom'
     }

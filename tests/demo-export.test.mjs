@@ -7,6 +7,7 @@ import test from 'node:test'
 import { BoardFileLoader } from '../src/core/BoardFileLoader.mjs'
 import { ProjectArchive } from '../src/core/ProjectArchive.mjs'
 import { BoardSvgRenderer } from '../src/ui/BoardSvgRenderer.mjs'
+import { AppState } from '../src/core/AppState.mjs'
 import { StylePresets } from '../src/ui/StylePresets.mjs'
 
 const examples = [
@@ -69,3 +70,32 @@ for (const { name, format } of examples) {
         }
     )
 }
+
+test('initial, changed and restored palettes reflect layer values regardless of key order', () => {
+    const state = new AppState()
+    assert.equal(
+        StylePresets.identify(state.getSnapshot().layerStyles),
+        'default'
+    )
+    for (const name of ['copper', 'jade', 'blue', 'graphite', 'default']) {
+        const styles = StylePresets.create(name)
+        const restored = Object.fromEntries(
+            Object.entries(styles)
+                .reverse()
+                .map(([key, fields]) => [
+                    key,
+                    Object.fromEntries(Object.entries(fields).reverse())
+                ])
+        )
+        state.patch({ layerStyles: restored })
+        assert.equal(
+            StylePresets.identify(state.getSnapshot().layerStyles),
+            name
+        )
+        state.patch({ layerStyles: { pads: { visible: false } } })
+        assert.equal(
+            StylePresets.identify(state.getSnapshot().layerStyles),
+            'custom'
+        )
+    }
+})
