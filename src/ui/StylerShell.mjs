@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { StylePresets } from './StylePresets.mjs'
+import { ViewportZoom } from './ViewportZoom.mjs'
 
 /** Screen controls shared by the start page and editor. */
 export class StylerShell {
     #state
     #controller
     #palette = 'copper'
-    #zoom = 100
+    #zoom
     #fetching
     #styles
     #board
@@ -179,11 +180,22 @@ export class StylerShell {
                 layerStyles: StylePresets.create(palette.value)
             })
         }
-        document.querySelector('#zoomIn').onclick = () =>
-            this.#scale(this.#zoom + 25)
-        document.querySelector('#zoomOut').onclick = () =>
-            this.#scale(this.#zoom - 25)
-        document.querySelector('#zoomValue').onclick = () => this.#scale(100)
+        const zoomIn = document.querySelector('#zoomIn')
+        const zoomOut = document.querySelector('#zoomOut')
+        const zoomValue = document.querySelector('#zoomValue')
+        this.#zoom = new ViewportZoom({
+            frame: document.querySelector('.viewport'),
+            canvas: document.querySelector('#pcbCanvas'),
+            onChange: ({ percent, canZoomIn, canZoomOut }) => {
+                zoomValue.textContent = percent + ' %'
+                zoomIn.disabled = !canZoomIn
+                zoomOut.disabled = !canZoomOut
+            }
+        })
+        this.#zoom.bindGestures()
+        zoomIn.onclick = () => this.#zoom.zoomIn()
+        zoomOut.onclick = () => this.#zoom.zoomOut()
+        zoomValue.onclick = () => this.#zoom.fit()
         const expand = document.querySelector('#expand')
         expand.onclick = () => {
             const active = document.body.classList.toggle('expanded')
@@ -199,26 +211,11 @@ export class StylerShell {
         })
     }
 
-    /** Preserve the viewport center while scaling the drawing, never the exported SVG. */
-    #scale(value) {
-        const frame = document.querySelector('.viewport')
-        const scale = value / this.#zoom
-        const x = (frame.scrollLeft + frame.clientWidth / 2) * scale
-        const y = (frame.scrollTop + frame.clientHeight / 2) * scale
-        this.#zoom = value
-        frame.style.setProperty('--scale', value / 100)
-        frame.scrollLeft = x - frame.clientWidth / 2
-        frame.scrollTop = y - frame.clientHeight / 2
-        document.querySelector('#zoomValue').textContent = value + ' %'
-        document.querySelector('#zoomIn').disabled = value >= 400
-        document.querySelector('#zoomOut').disabled = value <= 50
-    }
-
     /** Keep the controls in sync with ZIP restore, WebMCP and manual edits. */
     #sync(snapshot) {
         if (this.#board !== snapshot.board) {
             this.#board = snapshot.board
-            this.#scale(100)
+            this.#zoom.fit()
             if (!snapshot.board && document.body.classList.contains('expanded'))
                 document.querySelector('#expand').click()
         }

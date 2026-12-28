@@ -126,12 +126,14 @@ export class BadgeControls {
      */
     bindBadgeMove(callback) {
         let draggedId = ''
+        let pointerId
 
         this.#canvasNode?.addEventListener('pointerdown', (event) => {
             const id = badgeIdFromTarget(event.target)
             if (!id) return
 
             draggedId = id
+            pointerId = event.pointerId
             event.preventDefault()
             try {
                 this.#canvasNode?.setPointerCapture?.(event.pointerId)
@@ -142,6 +144,7 @@ export class BadgeControls {
 
         this.#document.addEventListener('pointermove', (event) => {
             if (!draggedId || !this.#canvasNode) return
+            if (event.pointerId !== pointerId) return
 
             const point = scenePointFromPointer(this.#canvasNode, event)
             if (point) callback(draggedId, point)
@@ -155,6 +158,15 @@ export class BadgeControls {
             } catch {
                 // The pointer may already be released after an SVG rerender.
             }
+            draggedId = ''
+        })
+
+        // A second finger zooms the board, and native scrolling cancels the
+        // pointer. Neither may leave a badge attached to the next movement.
+        this.#document.addEventListener('pointerdown', (event) => {
+            if (event.pointerId !== pointerId) draggedId = ''
+        })
+        this.#document.addEventListener('pointercancel', () => {
             draggedId = ''
         })
     }
