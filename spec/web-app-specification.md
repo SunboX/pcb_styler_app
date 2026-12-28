@@ -92,6 +92,8 @@ or analytics consent.
    Export the visible 3D camera view with lighting and background as PNG.
 3. Export STEP and GLB assemblies with physical dimensions, selected colors
    and visible components. Allow cancellation and report conversion failures.
+   In GLB files, show pads over tracks and tracks over pours without mixed
+   colors in common viewers. Keep the dimensions in STEP files exact.
 4. Where `navigator.modelContext.registerTool` is available, expose the
    [WebMCP tools](../docs/webmcp.md) for active board state, styling,
    annotations and image export. The app must also start without WebMCP.
