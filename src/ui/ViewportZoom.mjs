@@ -1,39 +1,47 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-const MIN_ZOOM = 50
-const MAX_ZOOM = 400
+// Same limits and wheel step as the drawing views of ECAD Forge.
+const MIN_ZOOM = 25
+const MAX_ZOOM = 2000
+const WHEEL_FACTOR = 1 / 0.97
 const ZOOM_STEP = 25
+const LARGE_STEPS = [400, 500, 600, 800, 1000, 1200, 1600, MAX_ZOOM]
 const WHEEL_IDLE_MS = 160
-// The orbit controls of the 3D view zoom by the same factor.
-const SCROLL_ZOOM_BASE = 0.95
-const SCROLL_ZOOM_PIXELS = 100
 const DRAG_THRESHOLD_PX = 4
+const TOUCH_THRESHOLD_PX = 8
 
 /**
- * Zooms the board viewport from buttons, scrolling, touch pinches and trackpad
- * gestures. Dragging with the mouse moves a zoomed board.
+ * Free camera for the board view. Buttons, scrolling, touch and trackpad
+ * gestures zoom, the mouse or one finger moves the board.
  *
- * A running gesture only transforms the canvas, so large boards follow the
- * fingers without a new layout per frame. Afterwards the result moves into the
- * `--scale` property and the scroll position. The exported SVG never changes.
+ * Like in ECAD Forge, the spot below the pointer stays in place at every size.
+ * The board is never centered or held at an edge, because switching between
+ * such rules makes it slide away while zooming.
+ *
+ * The position is stored relative to the frame, so the visible middle stays in
+ * the middle when the frame changes its size. A running gesture only transforms
+ * the canvas. Afterwards the result moves into its layout through the custom
+ * properties `--scale`, `--board-x` and `--board-y`. The exported SVG never
+ * changes.
  */
 export class ViewportZoom {
     #frame
     #canvas
     #onChange
-    #zoom = 100
-    #gesture = null
+    #camera = { zoom: 100, x: 0, y: 0 }
+    #settled = { zoom: 100, x: 0, y: 0 }
+    #anchor = null
     #fingers = new Set()
     #fingerListeners = null
-    #pinch = null
+    #grip = null
     #trackpadZoom = 0
     #wheelTimer = 0
     #drag = null
     #suppressClick = false
 
     /**
-     * Creates the zoom controller for one scrollable frame.
+     * Creates the camera for one frame.
      * @param {{ frame: HTMLElement, canvas: HTMLElement, onChange?: (state: { percent: number, canZoomIn: boolean, canZoomOut: boolean }) => void }} options
      */
     constructor({ frame, canvas, onChange = () => {} }) {
@@ -43,16 +51,16 @@ export class ViewportZoom {
     }
 
     /**
-     * Current zoom in percent.
+     * Current zoom in percent of the fitted board.
      * @returns {number}
      */
     get value() {
-        return this.#zoom
+        return this.#camera.zoom
     }
 
     /**
-     * Registers the gestures. They need `touch-action: pan-x pan-y` on the
-     * frame, which keeps native one-finger scrolling.
+     * Registers the gestures. The frame gets the class `can-pan` as soon as one
+     * finger moves the board instead of the page.
      * @returns {void}
      */
     bindGestures() {
@@ -69,12 +77,7 @@ export class ViewportZoom {
         this.#frame.addEventListener('pointermove', this.#dragMove)
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
             this.#frame.addEventListener(type, this.#dragEnd)
-        this.#frame.addEventListener('click', this.#dragClick, true)
-        // A scroll that began with one finger cannot be stopped by the second.
-        // Compensate for it so the board stays between the fingers.
-        this.#frame.addEventListener('scroll', () => {
-            if (this.#gesture) this.#move(this.#zoom, this.#gesture.point)
-        })
+        this.#frame.addEventListener('click', this.#click, true)
     }
 
     /**
@@ -82,7 +85,11 @@ export class ViewportZoom {
      * @returns {void}
      */
     fit() {
-        this.#zoomCenter(100)
+        this.#grip = null
+        this.#anchor = null
+        this.#camera = { zoom: 100, x: 0, y: 0 }
+        this.#settle()
+        this.#report()
     }
 
     /**
@@ -90,8 +97,13 @@ export class ViewportZoom {
      * @returns {void}
      */
     zoomIn() {
-        const step = Math.floor(Math.round(this.#zoom) / ZOOM_STEP) + 1
-        this.#zoomCenter(step * ZOOM_STEP)
+        const percent = Math.round(this.#camera.zoom)
+        const next = (Math.floor(percent / ZOOM_STEP) + 1) * ZOOM_STEP
+        this.#zoomCenter(
+            next < LARGE_STEPS[0]
+                ? next
+                : (LARGE_STEPS.find((step) => step > percent) ?? MAX_ZOOM)
+        )
     }
 
     /**
@@ -99,8 +111,12 @@ export class ViewportZoom {
      * @returns {void}
      */
     zoomOut() {
-        const step = Math.ceil(Math.round(this.#zoom) / ZOOM_STEP) - 1
-        this.#zoomCenter(step * ZOOM_STEP)
+        const percent = Math.round(this.#camera.zoom)
+        this.#zoomCenter(
+            percent > LARGE_STEPS[0]
+                ? LARGE_STEPS.findLast((step) => step < percent)
+                : (Math.ceil(percent / ZOOM_STEP) - 1) * ZOOM_STEP
+        )
     }
 
     /**
@@ -109,39 +125,27 @@ export class ViewportZoom {
      * @returns {void}
      */
     #zoomCenter(zoom) {
-        const { left, top } = this.#frame.getBoundingClientRect()
-        const center = {
-            x: left + this.#frame.clientWidth / 2,
-            y: top + this.#frame.clientHeight / 2
-        }
-        this.#pinch = null
+        const { left, top, width, height } = this.#frame.getBoundingClientRect()
+        const center = { x: left + width / 2, y: top + height / 2 }
+        this.#grip = null
         this.#hold(center)
         this.#move(zoom, center)
         this.#settle()
     }
 
     /**
-     * Keeps the board spot below a screen point attached to that point.
+     * Attaches the board spot below a screen point to that point.
      * @param {{ x: number, y: number }} point
      * @returns {void}
      */
     #hold(point) {
-        const board = this.#canvas.getBoundingClientRect()
-        const anchor = {
-            x: board.width ? (point.x - board.left) / board.width : 0.5,
-            y: board.height ? (point.y - board.top) / board.height : 0.5
+        const { zoom, x, y } = this.#camera
+        const position = this.#framePosition(point)
+        this.#anchor = {
+            point,
+            x: ((position.x - x) * 100) / zoom,
+            y: ((position.y - y) * 100) / zoom
         }
-        if (!this.#gesture) {
-            this.#gesture = { startZoom: this.#zoom }
-            // The transform takes over the offset. Otherwise the browser would
-            // clamp the scroll position as soon as the board gets smaller.
-            this.#frame.scrollLeft = 0
-            this.#frame.scrollTop = 0
-            this.#canvas.style.transformOrigin = '0 0'
-            this.#canvas.style.willChange = 'transform'
-        }
-        this.#gesture.anchor = anchor
-        this.#move(this.#zoom, point)
     }
 
     /**
@@ -151,70 +155,75 @@ export class ViewportZoom {
      * @returns {void}
      */
     #move(zoom, point) {
-        const { startZoom } = this.#gesture
-        const frame = this.#frame
-        this.#zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom))
-        this.#gesture.point = point
-        const start = ViewportZoom.#restingOffset(frame, startZoom)
-        const target = this.#offset()
-        const x = target.x - start.x + frame.scrollLeft
-        const y = target.y - start.y + frame.scrollTop
-        this.#canvas.style.transform = `translate(${x}px, ${y}px) scale(${this.#zoom / startZoom})`
+        const limited = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom))
+        const position = this.#framePosition(point)
+        this.#anchor.point = point
+        this.#camera = {
+            zoom: limited,
+            x: position.x - (this.#anchor.x * limited) / 100,
+            y: position.y - (this.#anchor.y * limited) / 100
+        }
+        this.#transform()
         this.#report()
     }
 
     /**
-     * Replaces the gesture transform with the equivalent layout and scroll.
+     * Converts a screen point into a share of the frame size.
+     * @param {{ x: number, y: number }} point
+     * @returns {{ x: number, y: number }}
+     */
+    #framePosition(point) {
+        const { left, top, width, height } = this.#frame.getBoundingClientRect()
+        // The frame has no size while the 3D view covers it.
+        return {
+            x: width ? (point.x - left) / width : 0.5,
+            y: height ? (point.y - top) / height : 0.5
+        }
+    }
+
+    /**
+     * Shows the camera as a transform of the last settled layout.
+     * @returns {void}
+     */
+    #transform() {
+        const { width, height } = this.#frame.getBoundingClientRect()
+        const { zoom, x, y } = this.#camera
+        const x0 = this.#settled.x
+        const y0 = this.#settled.y
+        const style = this.#canvas.style
+        style.transformOrigin = '0 0'
+        style.willChange = 'transform'
+        style.transform = `translate(${(x - x0) * width}px, ${(y - y0) * height}px) scale(${zoom / this.#settled.zoom})`
+    }
+
+    /**
+     * Replaces the gesture transform with the equivalent layout.
      * @returns {void}
      */
     #settle() {
         clearTimeout(this.#wheelTimer)
         this.#wheelTimer = 0
-        if (!this.#gesture) return
+        this.#anchor = null
+        this.#settled = this.#camera
 
+        const { zoom, x, y } = this.#camera
         this.#canvas.style.transform = ''
         this.#canvas.style.transformOrigin = ''
         this.#canvas.style.willChange = ''
-        this.#frame.style.setProperty('--scale', String(this.#zoom / 100))
-        const offset = this.#offset()
-        this.#gesture = null
-        this.#frame.scrollLeft = -offset.x
-        this.#frame.scrollTop = -offset.y
+        this.#frame.style.setProperty('--scale', String(zoom / 100))
+        this.#frame.style.setProperty('--board-x', String(x))
+        this.#frame.style.setProperty('--board-y', String(y))
+        this.#frame.classList.toggle('can-pan', !this.#isFitted)
     }
 
     /**
-     * Calculates the board offset for the held spot, limited to positions that
-     * scrolling can reach. This prevents a jump at the end of a gesture.
-     * @returns {{ x: number, y: number }}
+     * Whether the board still has its initial framing. One finger then scrolls
+     * the page, so the controls below the board stay reachable.
+     * @returns {boolean}
      */
-    #offset() {
-        const { anchor, point } = this.#gesture
-        const frame = this.#frame
-        const { left, top } = frame.getBoundingClientRect()
-        const scale = this.#zoom / 100
-        const rest = ViewportZoom.#restingOffset(frame, this.#zoom)
-        const place = (size, focus, spot, centered) =>
-            scale <= 1
-                ? centered
-                : Math.min(
-                      0,
-                      Math.max(size - size * scale, focus - spot * size * scale)
-                  )
-        return {
-            x: place(frame.clientWidth, point.x - left, anchor.x, rest.x),
-            y: place(frame.clientHeight, point.y - top, anchor.y, rest.y)
-        }
-    }
-
-    /**
-     * Returns the unscrolled layout offset. Small boards sit in the center.
-     * @param {HTMLElement} frame
-     * @param {number} zoom
-     * @returns {{ x: number, y: number }}
-     */
-    static #restingOffset(frame, zoom) {
-        const free = Math.max(0, 1 - zoom / 100) / 2
-        return { x: frame.clientWidth * free, y: frame.clientHeight * free }
+    get #isFitted() {
+        const { zoom, x, y } = this.#camera
+        return zoom === 100 && x === 0 && y === 0
     }
 
     /**
@@ -222,8 +231,7 @@ export class ViewportZoom {
      * @returns {void}
      */
     #report() {
-        const percent = Math.round(this.#zoom)
-        this.#frame.classList.toggle('can-pan', percent > 100)
+        const percent = Math.round(this.#camera.zoom)
         this.#onChange({
             percent,
             canZoomIn: percent < MAX_ZOOM,
@@ -244,7 +252,7 @@ export class ViewportZoom {
     }
 
     /**
-     * Tracks new fingers and starts pinching with the second one.
+     * Tracks new fingers and starts moving or pinching the board.
      * @param {TouchEvent} event
      * @returns {void}
      */
@@ -266,32 +274,43 @@ export class ViewportZoom {
                     signal: this.#fingerListeners.signal
                 })
         }
-        this.#grip(event)
+        this.#takeGrip(event)
     }
 
     /**
-     * Follows both fingers. Their center also moves the board.
+     * Follows the fingers. Their distance zooms, their center moves the board.
      * @param {TouchEvent} event
      * @returns {void}
      */
     #touchMove = (event) => {
-        const pair = this.#pinch && this.#fingerPair(event)
-        if (!pair) return
+        const grip = this.#grip
+        const hand = grip && this.#hand(event)
+        if (!hand) return
 
         ViewportZoom.#claim(event)
-        const ratio = pair.distance / this.#pinch.distance
-        this.#move(this.#pinch.zoom * ratio, pair.point)
+        if (!grip.active) {
+            const { x, y } = grip.start
+            const distance = Math.hypot(hand.point.x - x, hand.point.y - y)
+            // A tap that trembles still marks a component.
+            if (distance < TOUCH_THRESHOLD_PX) return
+
+            grip.active = true
+            this.#suppressClick = true
+        }
+        // The zoom buttons can finish the gesture below the finger.
+        if (!this.#anchor) this.#hold(hand.point)
+        this.#move((grip.zoom * hand.distance) / grip.distance, hand.point)
     }
 
     /**
-     * Finishes the pinch or continues it with the remaining fingers.
+     * Finishes the gesture or continues it with the remaining fingers.
      * @param {TouchEvent} event
      * @returns {void}
      */
     #touchEnd = (event) => {
         for (const touch of event.changedTouches)
             this.#fingers.delete(touch.identifier)
-        if (this.#pinch) this.#grip(event)
+        if (this.#grip) this.#takeGrip(event)
         if (this.#fingers.size) return
 
         this.#fingerListeners?.abort()
@@ -299,37 +318,49 @@ export class ViewportZoom {
     }
 
     /**
-     * Takes the current finger positions as the new pinch reference.
+     * Takes the current finger positions as the new reference.
      * @param {TouchEvent} event
      * @returns {void}
      */
-    #grip(event) {
-        const pair = this.#fingerPair(event)
-        if (!pair) {
-            this.#pinch = null
-            this.#settle()
+    #takeGrip(event) {
+        const hand = this.#hand(event)
+        const pinching = hand?.count === 2
+        if (!hand || (!pinching && this.#isFitted)) {
+            this.#grip = null
+            if (this.#anchor) this.#settle()
             return
         }
 
-        ViewportZoom.#claim(event)
-        clearTimeout(this.#wheelTimer)
-        this.#wheelTimer = 0
-        this.#hold(pair.point)
-        this.#pinch = { distance: pair.distance, zoom: this.#zoom }
+        if (pinching) ViewportZoom.#claim(event)
+        if (this.#anchor) this.#settle()
+        this.#hold(hand.point)
+        this.#grip = {
+            start: hand.point,
+            distance: hand.distance,
+            zoom: this.#camera.zoom,
+            active: pinching
+        }
     }
 
     /**
-     * Measures the first two fingers that started inside the frame.
+     * Measures up to two fingers that started inside the frame.
      * @param {TouchEvent} event
-     * @returns {{ distance: number, point: { x: number, y: number } } | null}
+     * @returns {{ count: number, distance: number, point: { x: number, y: number } } | null}
      */
-    #fingerPair(event) {
+    #hand(event) {
         const [a, b] = Array.from(event.touches).filter((touch) =>
             this.#fingers.has(touch.identifier)
         )
-        if (!b) return null
+        if (!a) return null
+        if (!b)
+            return {
+                count: 1,
+                distance: 1,
+                point: { x: a.clientX, y: a.clientY }
+            }
 
         return {
+            count: 2,
             distance: Math.max(
                 1,
                 Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
@@ -342,20 +373,20 @@ export class ViewportZoom {
     }
 
     /**
-     * Zooms at the pointer while scrolling, like the 3D view. Chromium and
-     * Firefox report trackpad pinches as a wheel with Ctrl.
+     * Zooms one step at the pointer for every wheel event, like ECAD Forge.
+     * Chromium and Firefox report trackpad pinches as a wheel with Ctrl.
      * @param {WheelEvent} event
      * @returns {void}
      */
     #wheel = (event) => {
         // Sideways movement must not reach the page or the browser history.
         ViewportZoom.#claim(event)
-        if (this.#pinch || !event.deltaY) return
+        if (this.#grip || !event.deltaY) return
 
         const point = { x: event.clientX, y: event.clientY }
-        const held = this.#gesture?.point
-        if (held?.x !== point.x || held?.y !== point.y) this.#hold(point)
-        this.#move(this.#zoom * ViewportZoom.#wheelFactor(event), point)
+        const factor = event.deltaY < 0 ? WHEEL_FACTOR : 1 / WHEEL_FACTOR
+        this.#hold(point)
+        this.#move(this.#camera.zoom * factor, point)
         clearTimeout(this.#wheelTimer)
         this.#wheelTimer = 0
         if (this.#drag?.active) return
@@ -363,21 +394,8 @@ export class ViewportZoom {
     }
 
     /**
-     * Converts one wheel event into a zoom factor.
-     * @param {WheelEvent} event
-     * @returns {number}
-     */
-    static #wheelFactor(event) {
-        const pixels = event.deltaY * ([1, 16, 100][event.deltaMode] ?? 1)
-        if (!event.ctrlKey && !event.metaKey)
-            return SCROLL_ZOOM_BASE ** (pixels / SCROLL_ZOOM_PIXELS)
-        // This rate follows the fingers. A mouse wheel sends much larger steps.
-        return Math.exp(-Math.min(25, Math.max(-25, pixels)) / 100)
-    }
-
-    /**
-     * Remembers a mouse press that may become a drag. Fingers scroll natively,
-     * and badges have already claimed their own press.
+     * Remembers a mouse press that may become a drag. Badges have already
+     * claimed their own press, and fingers use the touch events.
      * @param {PointerEvent} event
      * @returns {void}
      */
@@ -385,12 +403,6 @@ export class ViewportZoom {
         this.#suppressClick = false
         if (event.pointerType !== 'mouse' || event.button !== 0) return
         if (event.defaultPrevented) return
-
-        const { left, top } = this.#frame.getBoundingClientRect()
-        const onScrollbar =
-            event.clientX - left >= this.#frame.clientWidth ||
-            event.clientY - top >= this.#frame.clientHeight
-        if (onScrollbar) return
 
         this.#drag = {
             pointerId: event.pointerId,
@@ -427,11 +439,11 @@ export class ViewportZoom {
             // Capturing earlier would redirect plain clicks to the frame.
             this.#frame.setPointerCapture?.(event.pointerId)
             this.#hold(drag.start)
-        } else if (!this.#gesture) {
+        } else if (!this.#anchor) {
             // The zoom buttons can finish the gesture during a drag.
             this.#hold(point)
         }
-        this.#move(this.#zoom, point)
+        this.#move(this.#camera.zoom, point)
     }
 
     /**
@@ -452,11 +464,11 @@ export class ViewportZoom {
     }
 
     /**
-     * Keeps the click after a drag from marking a component.
+     * Keeps the click after a movement from marking a component.
      * @param {MouseEvent} event
      * @returns {void}
      */
-    #dragClick = (event) => {
+    #click = (event) => {
         if (!this.#suppressClick) return
 
         this.#suppressClick = false
@@ -477,10 +489,10 @@ export class ViewportZoom {
         const point = { x: event.clientX, y: event.clientY }
         if (event.type === 'gesturestart') {
             this.#hold(point)
-            this.#trackpadZoom = this.#zoom
+            this.#trackpadZoom = this.#camera.zoom
         } else if (event.type === 'gestureend') {
             this.#settle()
-        } else if (this.#gesture) {
+        } else if (this.#anchor) {
             this.#move(this.#trackpadZoom * event.scale, point)
         }
     }

@@ -16,7 +16,6 @@ export class StudioTabs {
     #studio
     #active = false
     #generation = 0
-    #scroll = [0, 0]
     #ready = false
     #backdrop
 
@@ -97,12 +96,11 @@ export class StudioTabs {
             node.setAttribute('aria-pressed', String(node === current))
     }
 
-    /** Both panels retain their live DOM and independent camera/scroll state. */
+    /** Both panels retain their live DOM and independent camera. */
     #select(active) {
         if (this.#active === active) return
         this.#active = active
         const frame = $('#panel2d')
-        if (active) this.#scroll = [frame.scrollLeft, frame.scrollTop]
         $('.workspace').classList.toggle('view-3d', active)
         frame.hidden = active
         $('#panel3d').hidden = !active
@@ -111,9 +109,9 @@ export class StudioTabs {
             tab.tabIndex = selected ? 0 : -1
             tab.setAttribute('aria-selected', String(selected))
         }
-        if (!active) frame.scrollTo(...this.#scroll)
-        else if (!this.#studio) this.#load()
-        else this.#refresh()
+        if (!active) return
+        if (this.#studio) this.#refresh()
+        else this.#load()
     }
 
     /** Clear the old canvas even when a file is replaced during loading. */
@@ -141,7 +139,6 @@ export class StudioTabs {
             $('#assemblyNotice').hidden = true
             this.#studio?.dispose()
             this.#studio = null
-            this.#scroll = [0, 0]
             if (!snapshot.board) this.#select(false)
             else if (this.#active) this.#load()
         } else if (changed && this.#active) this.#refresh()
