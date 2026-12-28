@@ -15,7 +15,7 @@ export class AppController {
     /** @type {import('./ui/AppView.mjs').AppView} */
     #view
 
-    /** @type {{ loadFiles: (files: FileList | File[]) => Promise<{ board: object, sourceFileName: string, sourceText?: string, sourceBytes?: Uint8Array | null, projectSettings?: object | null, sourceFormat?: string }> }} */
+    /** @type {{ loadFiles: (files: FileList | File[]) => Promise<{ board: object, sourceFileName: string, sourceText?: string, sourceBytes?: Uint8Array | null, modelAssets?: object[], projectSettings?: object | null, sourceFormat?: string }> }} */
     #loader
 
     /** @type {{ render: (board: object | null, options: object) => string, renderAsync?: (board: object | null, options: object) => Promise<string> }} */
@@ -32,7 +32,7 @@ export class AppController {
      * @param {{
      * state: import('./core/AppState.mjs').AppState,
      * view: import('./ui/AppView.mjs').AppView,
-     * loader?: { loadFiles: (files: FileList | File[]) => Promise<{ board: object, sourceFileName: string, sourceText?: string, sourceBytes?: Uint8Array | null, projectSettings?: object | null, sourceFormat?: string }> },
+     * loader?: { loadFiles: (files: FileList | File[]) => Promise<{ board: object, sourceFileName: string, sourceText?: string, sourceBytes?: Uint8Array | null, modelAssets?: object[], projectSettings?: object | null, sourceFormat?: string }> },
      * renderer?: { render: (board: object | null, options: { side: string, renderPreset?: string, layerStyles: Record<string, object>, highlightedFootprints?: readonly string[], hoveredFootprintId?: string, highlightColor?: string, badges?: readonly object[], badgeStyle?: object }) => string }
      * }} dependencies
      */
@@ -50,7 +50,9 @@ export class AppController {
      * @returns {Promise<void>}
      */
     async init() {
-        this.#state.subscribe((snapshot) => {
+        this.#state.subscribe((snapshot, keys = []) => {
+            // Light and material edits do not invalidate the 2D worker or its live hit areas.
+            if (keys.length === 1 && keys[0] === 'studio') return
             this.#renderViewSnapshot(snapshot)
             this.#view.setStatus(snapshot.status)
         })
@@ -281,16 +283,18 @@ export class AppController {
             const result = await this.#loader.loadFiles(files)
             if (request !== this.#openSequence) return
             this.#state.patch({
-                board: result.board,
-                sourceFileName: result.sourceFileName,
-                boardSource: result.sourceText || '',
-                sourceBytes: result.sourceBytes || null,
-                sourceFormat: result.sourceFormat || '',
                 ...(exampleStyles && {
                     layerStyles: exampleStyles,
                     renderPreset: 'manual'
                 }),
                 ...(result.projectSettings || {}),
+                // Only parsed source files can supply the board or binary models.
+                board: result.board,
+                sourceFileName: result.sourceFileName,
+                boardSource: result.sourceText || '',
+                sourceBytes: result.sourceBytes || null,
+                sourceFormat: result.sourceFormat || '',
+                modelAssets: result.modelAssets || [],
                 status: result.projectSettings
                     ? 'Loaded ' + result.sourceFileName + ' with settings.'
                     : 'Loaded ' + result.sourceFileName + '.'
@@ -326,10 +330,7 @@ export class AppController {
      * @returns {void}
      */
     #handleRenderPresetChange(preset) {
-        this.#state.setValue(
-            'renderPreset',
-            preset === 'kicad' ? 'kicad' : 'manual'
-        )
+        this.#state.setValue('renderPreset', preset)
     }
 
     /**

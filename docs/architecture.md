@@ -51,7 +51,7 @@ the same local browser pipeline.
 
 ## Rendering Model
 
-The KiCad toolkit renderer keeps KiCad millimeter coordinates in SVG viewBox space. KiCad's positive Y direction matches SVG's positive Y direction, so the front view can preserve board orientation without flipping. The back view mirrors the complete scene horizontally around the board center to match KiCad backside exports. Front footprint-local pads, text, and drawings use the footprint `at` position and rotation directly. Back footprint-local coordinates use KiCad's mirrored bottom-side transform, so local geometry rotates opposite the footprint angle before the side-level render transform is applied. Text parsing also preserves KiCad left/right/top/bottom justification so labels are anchored at their source `at` point. Copper tracks, vias, and filled zone polygons are parsed as board-level primitives and layered below pads and text. The KiCad toolkit SVG carries layer, material, and pad metadata. The KiCad wrapper supplies SVG class rules, footprint hit-area geometry, and the optional KiCad preview preset to the shared decorator, which applies custom layer styling, selected and hovered component highlights, and badge overlays inside the toolkit-rendered scene.
+The KiCad toolkit renderer keeps KiCad millimeter coordinates in SVG viewBox space. KiCad's positive Y direction matches SVG's positive Y direction, so the front view can preserve board orientation without flipping. The back view mirrors the complete scene horizontally around the board center to match KiCad backside exports. Front footprint-local pads, text, and drawings use the footprint `at` position and rotation directly. Back footprint-local coordinates use KiCad's mirrored bottom-side transform, so local geometry rotates opposite the footprint angle before the side-level render transform is applied. Text parsing also preserves KiCad left/right/top/bottom justification so labels are anchored at their source `at` point. Copper tracks, vias, and filled zone polygons are parsed as board-level primitives and layered below pads and text. The KiCad toolkit SVG carries layer, material, and pad metadata. The KiCad wrapper supplies SVG class rules, footprint hit-area geometry, and the fixed editor presets to the shared decorator, which applies custom layer styling, selected and hovered component highlights, and badge overlays inside the toolkit-rendered scene.
 
 Altium rendering uses `altium-toolkit`'s recovered `.PcbDoc` model and
 deterministic top-facing PCB SVG renderer as the base markup. The app-local
@@ -90,3 +90,30 @@ bundled modules, license notices and an Apache cache policy. Development
 sources and `node_modules/` stay out of the artifact. The workflow retains
 the separate deploy targets for `api/`, `docs/` and the root `package.json`
 used by `api/app-meta.php`.
+
+## Studio and editor colors
+
+The 2D profiles use the [KiCad 10 default palette](https://github.com/KiCad/kicad-source-mirror/blob/10.0/common/settings/builtin_color_themes.h) and an approximation of the [Altium PCB editor palette](https://www.altium.com/documentation/altium-designer/preferences/pcb-editor#layer-colors). Altium's 2D profile belongs to the installation. Physical 3D colors in a PcbDoc are separate values. Both fixed profiles bypass manual visibility and opacity settings, preserving those settings for the next switch back.
+
+`StudioTabs` keeps the 2D canvas mounted and loads `BoardStudio` dynamically.
+`BoardScene` passes the existing parsed board to the format-specific scene
+preparator. `ModelAssets` resolves file references from the selection or
+archive and hands off localized model bytes. RP2040 uses ECAD Forge's ten WRL
+packages from `demo/models.zip`. The unpopulated R1 remains empty.
+`pcb-scene3d-viewer` handles geometry, embedded STEP and companion models,
+orbit controls and the GPU lifecycle. `BrowserBundle` packages Three.js,
+Trislate and the worker entry points on the same origin. Model URL fetching
+is disabled. A generation counter rejects late results after file changes.
+
+The viewer's module factory supplies a per-view Three.js scene and controls.
+`StudioAppearance` updates generated materials and both directional lights
+without rebuilding the scene. The canvas drop shadow follows the projected
+light. PNG export waits for the model completion event, renders synchronously
+and composites the current backdrop and shadow. The ZIP stores validated
+`studio` settings. Camera pose, generated meshes and GPU resources stay local.
+
+`AssemblyJob` starts a single-use module worker for each STEP or GLB download.
+The worker uses the same prepared scene, local model data, visibility and
+effective colors as the viewer. `StudioAssembly` uses the assembly builder and
+writers from `pcb-scene3d-viewer`. It transfers the result buffer and model
+warnings to the UI. Cancelling or opening another board terminates the worker.

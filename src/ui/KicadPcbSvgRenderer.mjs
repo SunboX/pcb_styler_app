@@ -2,23 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Geometry, KicadPlainSvgRenderer } from 'kicad-toolkit/extensions'
+import { PcbPreviewStyles } from './PcbPreviewStyles.mjs'
 import { PcbSvgRendererDecorator } from './PcbSvgRendererDecorator.mjs'
 
 const emptyDropPrompt = 'Drop board file or ZIP file here.'
-const kicadPreviewColors = Object.freeze({
-    boardFill: '#df8060',
-    edge: '#c7d0d6',
-    frontCopper: '#fff0a2',
-    frontZone: '#df8060',
-    backCopper: '#842a30',
-    backZone: '#842a30',
-    padFill: '#fff0a2',
-    padStroke: '#d43b3c',
-    viaFill: '#f2c843',
-    viaStroke: '#d43b3c',
-    drill: '#061326',
-    silkscreen: '#f26b6b'
-})
 
 /**
  * Applies PCB Styler presentation features to KiCad toolkit SVG output.
@@ -34,16 +21,18 @@ export class KicadPcbSvgRenderer {
         this.#decorator = new PcbSvgRendererDecorator({
             renderer,
             baseOptions(options) {
-                return { side: options.side === 'back' ? 'back' : 'front' }
+                return {
+                    side: options.side === 'back' ? 'back' : 'front',
+                    ...(PcbPreviewStyles.theme(options.renderPreset) && {
+                        includeOppositeCopper: true
+                    })
+                }
             },
             layerRules: kicadLayerRules,
             highlightableClasses: ['pcb-pad', 'pcb-drawing', 'pcb-label'],
             highlightFillClasses: ['pcb-pad'],
             prepareMarkup(markup, board, _options, _context, helpers) {
                 return annotateToolkitLayerMetadata(markup, board, helpers)
-            },
-            afterLayerStyles(markup, board, options, context, helpers) {
-                return applyRenderPreset(markup, options, helpers)
             },
             overlayRenderer(board, _options, context, helpers) {
                 return renderComponentHitAreas(board, context.side, helpers)
@@ -213,40 +202,6 @@ function applyDrawingStyle(tag, styles, helpers) {
 }
 
 /**
- * Applies the named render preset after regular layer controls.
- * @param {string} markup
- * @param {{ renderPreset?: string }} options
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function applyRenderPreset(markup, options, helpers) {
-    if (options.renderPreset !== 'kicad') return markup
-
-    return applyKicadPreviewStyles(
-        addSvgClass(markup, 'pcb-svg--kicad-preview', helpers),
-        helpers
-    )
-}
-
-/**
- * Adds a class token to the root SVG element.
- * @param {string} markup
- * @param {string} className
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function addSvgClass(markup, className, helpers) {
-    return markup.replace(/^<svg\b[^>]*>/u, (tag) => {
-        const classes = helpers
-            .getAttribute(tag, 'class')
-            .split(/\s+/u)
-            .filter(Boolean)
-        if (!classes.includes(className)) classes.push(className)
-        return helpers.setAttribute(tag, 'class', classes.join(' '))
-    })
-}
-
-/**
  * Adds app layer metadata when a toolkit release omits it from SVG tags.
  * @param {string} markup
  * @param {{ drawings?: object[], pads?: object[] } | null} board
@@ -348,235 +303,6 @@ function annotatePadLayersFromQueue(tag, layers, helpers) {
 }
 
 /**
- * Applies KiCad-like colors using toolkit layer metadata.
- * @param {string} markup
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function applyKicadPreviewStyles(markup, helpers) {
-    const classes = [
-        'pcb-board',
-        'pcb-zone',
-        'pcb-segment',
-        'pcb-arc',
-        'pcb-via',
-        'pcb-via-drill',
-        'pcb-pad',
-        'pcb-pad-drill',
-        'pcb-drawing',
-        'pcb-label'
-    ]
-
-    return helpers.styleMatchingTags(markup, classes, (tag) => {
-        const visibleTag = showForKicadPreview(tag, helpers)
-        if (helpers.hasClass(visibleTag, 'pcb-board')) {
-            return styleBoardForKicadPreview(visibleTag, helpers)
-        }
-        if (helpers.hasClass(visibleTag, 'pcb-zone')) {
-            return styleCopperZoneForKicadPreview(visibleTag, helpers)
-        }
-        if (
-            helpers.hasClass(visibleTag, 'pcb-segment') ||
-            helpers.hasClass(visibleTag, 'pcb-arc')
-        ) {
-            return styleCopperStrokeForKicadPreview(visibleTag, helpers)
-        }
-        if (helpers.hasClass(visibleTag, 'pcb-via')) {
-            return styleViaForKicadPreview(visibleTag, helpers)
-        }
-        if (
-            helpers.hasClass(visibleTag, 'pcb-via-drill') ||
-            helpers.hasClass(visibleTag, 'pcb-pad-drill')
-        ) {
-            return styleDrillForKicadPreview(visibleTag, helpers)
-        }
-        if (helpers.hasClass(visibleTag, 'pcb-pad')) {
-            return stylePadForKicadPreview(visibleTag, helpers)
-        }
-        if (helpers.hasClass(visibleTag, 'pcb-drawing')) {
-            return styleDrawingForKicadPreview(visibleTag, helpers)
-        }
-        if (helpers.hasClass(visibleTag, 'pcb-label')) {
-            return styleStrokeOnlyForKicadPreview(
-                visibleTag,
-                kicadPreviewColors.silkscreen,
-                helpers
-            )
-        }
-        return visibleTag
-    })
-}
-
-/**
- * Removes manual-layer hiding before applying the full-detail KiCad preset.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function showForKicadPreview(tag, helpers) {
-    return helpers.removeStyleProperty(
-        helpers.removeAttribute(tag, 'display'),
-        'display'
-    )
-}
-
-/**
- * Applies KiCad-preview board fill and outline.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function styleBoardForKicadPreview(tag, helpers) {
-    let next = helpers.setAttribute(tag, 'fill', kicadPreviewColors.boardFill)
-    next = helpers.setStyleProperty(next, 'fill', kicadPreviewColors.boardFill)
-    next = helpers.setAttribute(next, 'stroke', kicadPreviewColors.edge)
-    next = helpers.setStyleProperty(next, 'stroke', kicadPreviewColors.edge)
-    return next
-}
-
-/**
- * Applies KiCad-preview copper zone colors.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function styleCopperZoneForKicadPreview(tag, helpers) {
-    const color = layerColor(tag, helpers, {
-        front: kicadPreviewColors.frontZone,
-        back: kicadPreviewColors.backZone,
-        both: kicadPreviewColors.backZone
-    })
-    let next = helpers.setAttribute(tag, 'fill', color)
-    next = helpers.setStyleProperty(next, 'fill', color)
-    next = helpers.setAttribute(next, 'stroke', color)
-    next = helpers.setStyleProperty(next, 'stroke', color)
-    return next
-}
-
-/**
- * Applies KiCad-preview track stroke colors.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function styleCopperStrokeForKicadPreview(tag, helpers) {
-    return styleStrokeOnlyForKicadPreview(
-        tag,
-        layerColor(tag, helpers, {
-            front: kicadPreviewColors.frontCopper,
-            back: kicadPreviewColors.backCopper,
-            both: kicadPreviewColors.frontCopper
-        }),
-        helpers
-    )
-}
-
-/**
- * Applies KiCad-preview via colors.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function styleViaForKicadPreview(tag, helpers) {
-    let next = helpers.setAttribute(tag, 'fill', kicadPreviewColors.viaFill)
-    next = helpers.setStyleProperty(next, 'fill', kicadPreviewColors.viaFill)
-    next = helpers.setAttribute(next, 'stroke', kicadPreviewColors.viaStroke)
-    next = helpers.setStyleProperty(
-        next,
-        'stroke',
-        kicadPreviewColors.viaStroke
-    )
-    next = helpers.setAttribute(next, 'stroke-width', '0.08')
-    next = helpers.setStyleProperty(next, 'stroke-width', '0.08')
-    return next
-}
-
-/**
- * Applies KiCad-preview drill cutout colors.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function styleDrillForKicadPreview(tag, helpers) {
-    let next = helpers.setAttribute(tag, 'fill', kicadPreviewColors.drill)
-    next = helpers.setStyleProperty(next, 'fill', kicadPreviewColors.drill)
-    next = helpers.setAttribute(next, 'stroke', kicadPreviewColors.drill)
-    next = helpers.setStyleProperty(next, 'stroke', kicadPreviewColors.drill)
-    return next
-}
-
-/**
- * Applies KiCad-preview pad colors.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function stylePadForKicadPreview(tag, helpers) {
-    let next = helpers.setAttribute(tag, 'fill', kicadPreviewColors.padFill)
-    next = helpers.setStyleProperty(next, 'fill', kicadPreviewColors.padFill)
-    next = helpers.setAttribute(next, 'stroke', kicadPreviewColors.padStroke)
-    next = helpers.setStyleProperty(
-        next,
-        'stroke',
-        kicadPreviewColors.padStroke
-    )
-    return next
-}
-
-/**
- * Applies KiCad-preview colors to generic artwork.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function styleDrawingForKicadPreview(tag, helpers) {
-    const layer = helpers.getAttribute(tag, 'data-layer')
-    if (layer.includes('.Cu')) {
-        return helpers.tagHasPaintedFill(tag)
-            ? styleCopperZoneForKicadPreview(tag, helpers)
-            : styleCopperStrokeForKicadPreview(tag, helpers)
-    }
-
-    return styleStrokeOnlyForKicadPreview(
-        tag,
-        kicadPreviewColors.silkscreen,
-        helpers
-    )
-}
-
-/**
- * Applies a stroke-only color while leaving fill semantics intact.
- * @param {string} tag
- * @param {string} color
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @returns {string}
- */
-function styleStrokeOnlyForKicadPreview(tag, color, helpers) {
-    let next = helpers.setAttribute(tag, 'stroke', color)
-    next = helpers.setStyleProperty(next, 'stroke', color)
-    return next
-}
-
-/**
- * Selects a front, back, or both-side color from layer metadata.
- * @param {string} tag
- * @param {typeof PcbSvgRendererDecorator} helpers
- * @param {{ front: string, back: string, both: string }} colors
- * @returns {string}
- */
-function layerColor(tag, helpers, colors) {
-    const layers = helpers
-        .getAttribute(tag, 'data-layer')
-        .split(/[,\s]+/u)
-        .filter(Boolean)
-    const hasFront = layers.some((layer) => layer.startsWith('F.'))
-    const hasBack = layers.some((layer) => layer.startsWith('B.'))
-    if (hasFront && hasBack) return colors.both
-    if (hasBack) return colors.back
-    return colors.front
-}
-
-/**
  * Renders transparent footprint targets for click and hover interaction.
  * @param {{ footprints?: object[], pads?: object[], drawings?: object[], texts?: object[] } | null} board
  * @param {'front' | 'back'} side
@@ -631,7 +357,8 @@ function renderComponentHitArea(footprint, helpers) {
         `y="${helpers.formatNumber(bounds.minY)}"`,
         `width="${helpers.formatNumber(bounds.width)}"`,
         `height="${helpers.formatNumber(bounds.height)}"`,
-        'fill="transparent"',
+        // SVG 1.1 tools can treat the CSS keyword transparent as black.
+        'fill="#000000" fill-opacity="0"',
         'pointer-events="all"/>'
     ].join(' ')
 }

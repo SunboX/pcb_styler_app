@@ -1,0 +1,405 @@
+/* SPDX-FileCopyrightText: 2026 André Fiedler
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+
+#renderPresetControls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#renderPresetControls button {
+    padding-inline: 0.32rem;
+}
+.viewport:has(.pcb-svg--kicad-preview, .pcb-svg--altium-preview) {
+    --dot: #55647c52;
+    background-color: var(--pcb-background);
+}
+.pcb-svg--kicad-preview,
+.pcb-svg--altium-preview {
+    filter: none;
+}
+.preset-legend .studio-row {
+    justify-content: start;
+    gap: 0.65rem;
+    font-size: 0.88rem;
+}
+.preset-legend i {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px #0001;
+}
+.preset-legend code {
+    margin-left: auto;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+}
+.preset-legend code,
+.preset-legend p {
+    color: var(--muted);
+}
+.preset-legend p {
+    font-size: 0.84rem;
+}
+
+.studio-tabs {
+    display: flex;
+    align-self: stretch;
+    margin: -0.55rem auto -0.55rem clamp(1rem, 4vw, 5rem);
+    gap: 0.45rem;
+}
+.studio-tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: var(--muted);
+    padding: 0 1.4rem;
+    font-weight: 620;
+    min-height: 2.7rem;
+    box-shadow: inset 0 -3px transparent;
+}
+.studio-tabs [aria-selected='true'] {
+    color: var(--text);
+    box-shadow: inset 0 -3px var(--button-orange);
+}
+.studio-tabs button:hover,
+.studio-tabs button:focus-visible {
+    background: var(--surface);
+    color: var(--accent);
+}
+.workspace:not(.view-3d) :is(.studio-camera, .studio-panel),
+.mobile-studio,
+.view-3d > aside:not(.studio-panel),
+.view-3d .viewbar > :not(.studio-camera, #expand) {
+    display: none;
+}
+.view-3d .studio-panel.side-panel {
+    grid-area: 1/1;
+}
+.view-3d .viewer-shell {
+    grid-area: 1/2;
+}
+.view-3d .studio-panel.action-panel {
+    grid-area: 1/3;
+}
+.view-3d .viewbar .studio-camera.segmented-control {
+    display: flex;
+    min-width: 0;
+}
+.studio-camera.segmented-control button {
+    padding-inline: clamp(0.45rem, 0.82vw, 1.15rem);
+}
+#panel3d {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    min-height: 0;
+    min-width: 0;
+}
+.studio-mount {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+}
+.studio-mount canvas {
+    display: block;
+    cursor: grab;
+}
+.studio-mount canvas:active {
+    cursor: grabbing;
+}
+.studio-feedback {
+    position: absolute;
+    inset: auto 50% 1rem auto;
+    transform: translateX(50%);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 3px 14px #08132312;
+    padding: 0.55rem 0.9rem;
+    width: max-content;
+    max-width: 90%;
+    font-size: 0.84rem;
+    text-align: center;
+}
+#panel3d[data-state='failed'] .studio-feedback {
+    inset-block: auto 50%;
+    transform: translate(50%, 50%);
+    max-width: min(90%, 24rem);
+    padding: 1.15rem;
+}
+.studio-feedback button {
+    display: block;
+    margin: 0.65rem auto 0;
+}
+.studio-export :is(#assemblyProgress, #assemblyNotice) {
+    font-size: 0.83rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+.studio-panel {
+    font-size: 0.875rem;
+}
+.studio-panel .control-group {
+    padding: 1.04rem 0;
+    gap: 0.82rem;
+}
+.studio-row,
+.studio-color,
+.studio-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.42rem;
+}
+.studio-switch,
+.studio-range,
+.studio-color label {
+    font-weight: 550;
+    cursor: pointer;
+}
+.studio-switch input {
+    flex: none;
+    appearance: none;
+    position: relative;
+    background: var(--muted);
+    width: 2.28rem;
+    height: 1.29rem;
+    border-radius: 2rem;
+    margin: 0;
+}
+.studio-switch input:before {
+    content: '';
+    position: absolute;
+    top: 0.16rem;
+    left: 0.16rem;
+    width: 0.97rem;
+    height: 0.97rem;
+    background: white;
+    border-radius: 50%;
+}
+.studio-switch input:checked {
+    background: var(--button-orange);
+}
+.studio-switch input:checked:before {
+    left: auto;
+    right: 0.16rem;
+}
+.studio-link {
+    color: var(--accent);
+    font-weight: 570;
+    font-size: 0.8rem;
+    justify-self: end;
+}
+.studio-link:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+}
+.studio-link:disabled {
+    display: none;
+}
+.scheme-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.scheme-grid button {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.5rem 0.62rem;
+    font-weight: 560;
+    font-size: 0.86rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.scheme-grid button:hover {
+    background: var(--surface);
+}
+.studio-presets .button-secondary[aria-pressed='true'],
+.scheme-grid button[aria-pressed='true'] {
+    border-color: var(--button-orange);
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+.scheme-grid i {
+    width: 1.22rem;
+    height: 1.22rem;
+    border-radius: 50%;
+    background: linear-gradient(130deg, var(--mask) 49%, var(--copper) 51%);
+    box-shadow: inset 0 0 0 1px #0002;
+}
+.studio-chip {
+    display: flex;
+    align-items: center;
+    padding: 0.2rem 0.3rem;
+    gap: 0.36rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.studio-chip input[type='color'] {
+    width: 1.43rem;
+    height: 1.43rem;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+}
+.studio-chip input[type='text'] {
+    font:
+        0.82rem ui-monospace,
+        Menlo,
+        monospace;
+    border: 0;
+    height: 1.55rem;
+    width: 7.8ch;
+    padding: 0;
+    text-align: center;
+}
+.studio-chip:focus-within {
+    border-color: var(--accent);
+}
+.studio-chip input:focus-visible {
+    outline: none;
+}
+.studio-range {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0.1rem;
+}
+.studio-range input {
+    grid-column: 1/-1;
+}
+.studio-range [data-reading] {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-size: 0.83rem;
+}
+.studio-range input::-webkit-slider-runnable-track {
+    background: linear-gradient(
+        to right,
+        var(--button-orange) var(--level),
+        var(--border) var(--level)
+    );
+}
+.studio-range input::-moz-range-progress {
+    background: var(--button-orange);
+}
+.studio-range:has(:disabled) {
+    opacity: 0.5;
+}
+.studio-shadow .studio-switch {
+    font-size: 1.1rem;
+    letter-spacing: -0.03em;
+    font-weight: 690;
+}
+@media (min-width: 1021px) and (max-width: 1120px) {
+    .view-3d .viewbar {
+        padding-inline: 0.6rem;
+        gap: 0.45rem;
+    }
+}
+@media (max-width: 1020px) {
+    .view-3d .viewer-shell {
+        grid-area: 1/1/2/-1;
+    }
+    .view-3d .studio-panel.side-panel {
+        grid-area: 2/1;
+    }
+    .view-3d .studio-panel.action-panel {
+        grid-area: 2/2;
+    }
+    .studio-tabs {
+        margin-left: auto;
+        gap: 0;
+    }
+    .studio-tabs button {
+        padding: 0 1rem;
+    }
+}
+@media (max-width: 960px) {
+    [data-board='loaded'] .topbar .button span {
+        display: none;
+    }
+}
+@media (max-width: 815px) {
+    [data-board='loaded'] .topbar {
+        flex-wrap: wrap;
+        padding-bottom: 0;
+    }
+    .studio-tabs {
+        order: 1;
+        flex: 0 0 100%;
+        margin: 0;
+    }
+    .studio-tabs button {
+        flex: 1;
+    }
+}
+@media (max-width: 610px) {
+    .view-3d .viewer-shell {
+        height: clamp(19rem, 53dvh, 38rem);
+    }
+    .expanded .view-3d .viewer-shell {
+        height: 100dvh;
+    }
+    .view-3d .mobile-studio {
+        display: grid;
+        margin: 0.85rem 1rem 0;
+    }
+    .view-3d:not([data-panel='lights'])
+        .studio-panel.action-panel
+        > :not(.studio-export),
+    .view-3d[data-panel='lights'] .studio-panel.side-panel {
+        display: none;
+    }
+    .view-3d .studio-panel {
+        overscroll-behavior: auto;
+        border: 0;
+    }
+    .studio-panel .control-group {
+        gap: 0.6rem;
+    }
+    .view-3d .viewbar {
+        gap: 0.35rem;
+    }
+    .view-3d .studio-camera button {
+        padding-inline: 0.37rem;
+    }
+    .view-3d .zoom button {
+        padding: 0;
+    }
+    .studio-chip input[type='text'] {
+        font-size: 1rem;
+    }
+}
+@media (max-width: 370px) {
+    .view-3d .viewbar {
+        gap: 0.22rem;
+    }
+    .view-3d .studio-camera.segmented-control button {
+        padding-inline: 0.24rem;
+        font-size: 0.7rem;
+    }
+}
+
+@media (max-width: 1020px) and (min-height: 580px) {
+    body:not(.expanded) .view-3d .viewer-shell {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        max-height: 53dvh;
+    }
+    .view-3d .studio-panel :is(input, button) {
+        scroll-margin-top: 54dvh;
+    }
+}
+
+/* Leave the whole board above the fold after a phone rotates. */
+@media (max-width: 1020px) and (max-height: 579px) {
+    body:not(.expanded) .view-3d .viewer-shell {
+        height: max(12rem, 100dvh - 7rem);
+    }
+}
+@media (min-width: 816px) and (max-width: 1020px) and (max-height: 579px) {
+    body:not(.expanded) .view-3d .viewer-shell {
+        height: max(12rem, 100dvh - 4.25rem);
+    }
+}

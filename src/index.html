@@ -304,7 +304,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                     type="file"
                     hidden
                     multiple
-                    accept=".kicad_pcb,.PcbDoc,.pcbdoc,.zip"
+                    accept=".kicad_pcb,.PcbDoc,.pcbdoc,.zip,.step,.stp,.wrl,.vrml,.obj,.mtl,.stl,.glb,.gltf,.3mf"
                 />
                 <input
                     type="file"
@@ -468,21 +468,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                             id="renderPresetControls"
                             class="segmented-control"
                         >
-                            <button
-                                type="button"
-                                data-render-preset="manual"
-                                aria-pressed="true"
-                                data-de="Manuell"
-                            >
-                                Manual
-                            </button>
-                            <button
-                                type="button"
-                                data-render-preset="kicad"
-                                aria-pressed="false"
-                            >
-                                KiCad
-                            </button>
+                            <!-- prettier-ignore -->
+                            <button type="button" data-render-preset="manual" aria-pressed="true" data-de="Manuell">Manual</button>
+                            <!-- prettier-ignore -->
+                            <button type="button" data-render-preset="kicad" aria-pressed="false">KiCad</button>
+                            <!-- prettier-ignore -->
+                            <button type="button" data-render-preset="altium" aria-pressed="false">Altium</button>
                         </div>
                         <label class="palette-choice"
                             ><svg
@@ -868,10 +859,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                 ><span>KiCad <b>·</b> Altium <b>·</b> ZIP</span>
             </div>
             <footer class="page-footer">
-                <strong
-                    >PCB Styler
-                    <span id="footerAppVersion" data-app-version></span
-                ></strong>
+                <!-- prettier-ignore -->
+                <div class="footer-brand">
+                    <strong>PCB Styler <span id="footerAppVersion" data-app-version></span></strong>
+                    <span class="footer-origin">
+                        <span data-de="In Deutschland entwickelt und gehostet">Built and hosted in Germany</span>
+                        <svg class="germany-flag" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path stroke="none" fill="#14171d" d="M2 10V8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v2Z"/><path stroke="none" fill="#d00" d="M2 10h20v4H2Z"/><path stroke="none" fill="#ffce00" d="M2 14h20v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></svg>
+                    </span>
+                </div>
                 <nav aria-label="Legal" data-label-de="Rechtliches">
                     <a
                         data-legal-document

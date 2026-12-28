@@ -3,6 +3,7 @@
 
 import { BadgeRenderer } from './BadgeRenderer.mjs'
 import { ComponentHighlight } from './ComponentHighlight.mjs'
+import { PcbPreviewStyles } from './PcbPreviewStyles.mjs'
 import { RenderPalette } from './RenderPalette.mjs'
 
 /**
@@ -27,9 +28,6 @@ export class PcbSvgRendererDecorator {
     /** @type {(markup: string, board: object | null, options: object, context: object, helpers: typeof PcbSvgRendererDecorator) => string} */
     #prepareMarkup
 
-    /** @type {(markup: string, board: object | null, options: object, context: object, helpers: typeof PcbSvgRendererDecorator) => string} */
-    #afterLayerStyles
-
     /** @type {(board: object | null, options: object, context: object, helpers: typeof PcbSvgRendererDecorator) => string} */
     #overlayRenderer
 
@@ -43,7 +41,7 @@ export class PcbSvgRendererDecorator {
     #decorateEmpty
 
     /**
-     * @param {{ renderer: { render: (board: object | null, options?: object) => string }, baseOptions?: (options: object, board: object | null) => object | undefined, layerRules?: object[], highlightableClasses?: string[], highlightFillClasses?: string[], prepareMarkup?: (markup: string, board: object | null, options: object, context: object, helpers: typeof PcbSvgRendererDecorator) => string, afterLayerStyles?: (markup: string, board: object | null, options: object, context: object, helpers: typeof PcbSvgRendererDecorator) => string, overlayRenderer?: (board: object | null, options: object, context: object, helpers: typeof PcbSvgRendererDecorator) => string, insertOverlay?: (markup: string, overlayMarkup: string, board: object | null, options: object, context: object) => string, wrapMarkup?: (markup: string, board: object | null, options: object, context: object) => string, decorateEmpty?: boolean }} config
+     * @param {{ renderer: { render: (board: object | null, options?: object) => string }, baseOptions?: (options: object, board: object | null) => object | undefined, layerRules?: object[], highlightableClasses?: string[], highlightFillClasses?: string[], prepareMarkup?: (markup: string, board: object | null, options: object, context: object, helpers: typeof PcbSvgRendererDecorator) => string, overlayRenderer?: (board: object | null, options: object, context: object, helpers: typeof PcbSvgRendererDecorator) => string, insertOverlay?: (markup: string, overlayMarkup: string, board: object | null, options: object, context: object) => string, wrapMarkup?: (markup: string, board: object | null, options: object, context: object) => string, decorateEmpty?: boolean }} config
      */
     constructor(config) {
         this.#renderer = config.renderer
@@ -52,7 +50,6 @@ export class PcbSvgRendererDecorator {
         this.#highlightableClasses = config.highlightableClasses || []
         this.#highlightFillClasses = config.highlightFillClasses || []
         this.#prepareMarkup = config.prepareMarkup || ((markup) => markup)
-        this.#afterLayerStyles = config.afterLayerStyles || ((markup) => markup)
         this.#overlayRenderer = config.overlayRenderer || (() => '')
         this.#insertOverlay =
             config.insertOverlay || PcbSvgRendererDecorator.insertBeforeSvgEnd
@@ -63,7 +60,7 @@ export class PcbSvgRendererDecorator {
     /**
      * Renders and decorates a toolkit PCB SVG.
      * @param {object | null} board
-     * @param {{ side?: 'front' | 'back', layerStyles?: Record<string, object>, colors?: Record<string, string>, highlightedFootprints?: readonly string[], hoveredFootprintId?: string, highlightColor?: string, badges?: readonly object[], badgeStyle?: object }} [options]
+     * @param {{ side?: 'front' | 'back', renderPreset?: string, layerStyles?: Record<string, object>, colors?: Record<string, string>, highlightedFootprints?: readonly string[], hoveredFootprintId?: string, highlightColor?: string, badges?: readonly object[], badgeStyle?: object }} [options]
      * @returns {string}
      */
     render(board, options = {}) {
@@ -94,17 +91,21 @@ export class PcbSvgRendererDecorator {
             context,
             PcbSvgRendererDecorator
         )
-        const styledMarkup = this.#afterLayerStyles(
-            PcbSvgRendererDecorator.applyLayerStyles(
-                preparedMarkup,
-                context.styles,
-                this.#layerRules
-            ),
-            board || null,
-            options,
-            context,
-            PcbSvgRendererDecorator
-        )
+        // Each preset starts from the original geometry. A manual setting
+        // such as zero opacity or a wide stroke must not leak into a preset.
+        const theme = PcbPreviewStyles.theme(options.renderPreset)
+        const styledMarkup = theme
+            ? PcbPreviewStyles.apply(
+                  preparedMarkup,
+                  side,
+                  theme,
+                  PcbSvgRendererDecorator
+              )
+            : PcbSvgRendererDecorator.applyLayerStyles(
+                  preparedMarkup,
+                  context.styles,
+                  this.#layerRules
+              )
         const highlightedMarkup =
             PcbSvgRendererDecorator.applyComponentHighlights(
                 styledMarkup,

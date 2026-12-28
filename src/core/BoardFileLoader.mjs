@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 André Fiedler
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { strFromU8, unzipSync } from 'fflate'
+import { strFromU8 } from 'fflate'
 import { KicadProjectLoader } from 'kicad-toolkit/extensions'
 import { AltiumParser } from 'altium-toolkit/extensions'
+import { ModelAssets } from './ModelAssets.mjs'
 import { ProjectArchive } from './ProjectArchive.mjs'
 
 /**
@@ -27,7 +28,7 @@ export class BoardFileLoader {
     /**
      * Loads browser File objects.
      * @param {FileList | File[]} files
-     * @returns {Promise<{ board: object, sourceFileName: string, sourceText: string, sourceBytes: Uint8Array | null, projectSettings: object | null, sourceFormat: 'kicad' | 'altium' }>}
+     * @returns {Promise<{ board: object, sourceFileName: string, sourceText: string, sourceBytes: Uint8Array | null, modelAssets: { name: string, bytes: Uint8Array }[], projectSettings: object | null, sourceFormat: 'kicad' | 'altium' }>}
      */
     async loadFiles(files) {
         const entries = await BoardFileLoader.#entriesFromFiles(files)
@@ -37,18 +38,32 @@ export class BoardFileLoader {
     /**
      * Loads named byte entries.
      * @param {{ name: string, bytes: Uint8Array }[]} entries
-     * @returns {Promise<{ board: object, sourceFileName: string, sourceText: string, sourceBytes: Uint8Array | null, projectSettings: object | null, sourceFormat: 'kicad' | 'altium' }>}
+     * @returns {Promise<{ board: object, sourceFileName: string, sourceText: string, sourceBytes: Uint8Array | null, modelAssets: { name: string, bytes: Uint8Array }[], projectSettings: object | null, sourceFormat: 'kicad' | 'altium' }>}
      */
     async loadEntries(entries) {
-        const normalizedEntries = BoardFileLoader.#normalizeEntries(entries)
-        const directEntry =
-            BoardFileLoader.#findDirectSupportedEntry(normalizedEntries)
+        const groups = ProjectArchive.entryGroups(
+            BoardFileLoader.#normalizeEntries(entries)
+        )
+        const expanded = groups.flat()
+        const result = await this.#loadBoard(
+            groups,
+            expanded.filter(({ name }) => !ModelAssets.isModelFile(name))
+        )
+        return {
+            ...result,
+            modelAssets: await ModelAssets.collect(result.board, expanded)
+        }
+    }
+
+    /** Preserve direct file priority and keep model files out of the PCB parsers. */
+    async #loadBoard(groups, normalizedEntries) {
+        const directEntry = BoardFileLoader.#findDirectSupportedEntry(groups[0])
 
         if (directEntry?.format === 'altium') {
             return this.#loadAltiumEntry(directEntry.entry)
         }
 
-        const project = ProjectArchive.find(normalizedEntries)
+        const project = ProjectArchive.findInGroups(groups)
         if (project) {
             if (BoardFileLoader.isAltiumBoardFile(project.boardEntry.name)) {
                 return this.#loadAltiumEntry(
@@ -87,28 +102,18 @@ export class BoardFileLoader {
      * @returns {{ name: string, bytes: Uint8Array } | null}
      */
     static findAltiumBoardEntry(entries) {
-        const direct = entries.find((entry) =>
-            BoardFileLoader.isAltiumBoardFile(entry.name)
+        return (
+            ProjectArchive.entryGroups(entries)
+                .flat()
+                .find((entry) =>
+                    BoardFileLoader.isAltiumBoardFile(entry.name)
+                ) || null
         )
-        if (direct) return direct
+    }
 
-        for (const entry of entries) {
-            if (!BoardFileLoader.isZipFile(entry.name)) continue
-
-            const archiveEntries = unzipSync(entry.bytes)
-            const boardName = Object.keys(archiveEntries)
-                .filter((name) => !name.startsWith('__MACOSX/'))
-                .find((name) => BoardFileLoader.isAltiumBoardFile(name))
-
-            if (boardName) {
-                return {
-                    name: boardName,
-                    bytes: archiveEntries[boardName]
-                }
-            }
-        }
-
-        return null
+    /** True for a supported model or an OBJ material library. */
+    static isModelFile(fileName) {
+        return ModelAssets.isModelFile(fileName)
     }
 
     /**
@@ -132,14 +137,17 @@ export class BoardFileLoader {
     /**
      * Reads File-like objects into named byte entries.
      * @param {FileList | File[]} files
-     * @returns {Promise<{ name: string, bytes: Uint8Array }[]>}
+     * @returns {Promise<{ name: string, bytes?: Uint8Array, file?: File }[]>}
      */
     static async #entriesFromFiles(files) {
         return Promise.all(
-            Array.from(files || []).map(async (file) => ({
-                name: String(file.name || ''),
-                bytes: new Uint8Array(await file.arrayBuffer())
-            }))
+            Array.from(files || []).map(async (file) => {
+                const name = String(file.name || '')
+                if (ModelAssets.isModelFile(name)) {
+                    return { name: file.webkitRelativePath || name, file }
+                }
+                return { name, bytes: new Uint8Array(await file.arrayBuffer()) }
+            })
         )
     }
 
@@ -151,6 +159,7 @@ export class BoardFileLoader {
     static #normalizeEntries(entries) {
         return Array.from(entries || []).map((entry) => ({
             name: String(entry.name || ''),
+            ...(entry.file && { file: entry.file }),
             bytes:
                 entry.bytes instanceof Uint8Array
                     ? entry.bytes

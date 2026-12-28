@@ -231,6 +231,17 @@ test('AppController updates render preset through the view and public API', asyn
     assert.equal(state.getSnapshot().renderPreset, 'kicad')
     assert.equal(renderer.lastOptions.renderPreset, 'kicad')
 
+    view.changeRenderPreset('altium')
+    assert.equal(state.getSnapshot().renderPreset, 'altium')
+    assert.equal(renderer.lastOptions.renderPreset, 'altium')
+    const last = renderer.lastOptions
+    state.setValue('studio', { brightness: 152 })
+    assert.equal(
+        renderer.lastOptions,
+        last,
+        'lighting changes keep the same 2D render'
+    )
+
     const publicState = controller.setRenderPreset('manual')
     assert.equal(publicState.renderPreset, 'manual')
     assert.equal(renderer.lastOptions.renderPreset, 'manual')
@@ -315,7 +326,10 @@ test('AppController exports and imports PCB Styler project archives', async () =
                 return {
                     board,
                     sourceFileName: 'minimal.kicad_pcb',
-                    sourceText: boardSource
+                    sourceText: boardSource,
+                    modelAssets: [
+                        { name: 'models/tiny.wrl', bytes: Uint8Array.of(7) }
+                    ]
                 }
             }
 
@@ -326,6 +340,7 @@ test('AppController exports and imports PCB Styler project archives', async () =
                 sourceText: boardSource,
                 projectSettings: {
                     side: 'back',
+                    modelAssets: [{ name: 'injected.wrl', bytes: [3] }],
                     highlightColor: '#ff4422',
                     highlightedFootprints: ['footprint:U1:0'],
                     badges: [
@@ -368,6 +383,7 @@ test('AppController exports and imports PCB Styler project archives', async () =
     assert.equal(kind, 'project')
     assert.equal(fileName, 'minimal-project.zip')
     assert.equal(strFromU8(entries['minimal.kicad_pcb']), boardSource)
+    assert.deepEqual(entries['models/tiny.wrl'], Uint8Array.of(7))
     assert.equal(settings.settings.side, 'back')
     assert.equal(settings.settings.highlightColor, '#ff4422')
     assert.equal(settings.settings.layerStyles.pads.visible, false)
@@ -376,6 +392,7 @@ test('AppController exports and imports PCB Styler project archives', async () =
     const snapshot = state.getSnapshot()
 
     assert.equal(snapshot.side, 'back')
+    assert.deepEqual(snapshot.modelAssets, [])
     assert.equal(snapshot.highlightColor, '#ff4422')
     assert.deepEqual(snapshot.highlightedFootprints, ['footprint:U1:0'])
     assert.deepEqual(snapshot.badges, [

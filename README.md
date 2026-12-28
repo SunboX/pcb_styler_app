@@ -20,9 +20,14 @@ You can try the editor without an account or a board file.
    a **Project ZIP**. It includes the source board and your settings.
 
 For your own design, open a `.kicad_pcb`, `.PcbDoc`, project folder or ZIP.
-You can also drop a file on the page. The KiCad preview preset shows routing
-detail. Inspect the front or back of either board format. The canvas has
-zoom, fit and expand controls for desktop and mobile.
+Open local models alongside the board to see the assembled PCB. Switch between
+**KiCad** and **Altium** to inspect both sides in familiar editor colors. Use
+zoom, fit and expand on desktop and mobile.
+
+Open **3D** for a rotatable board. Adjust its materials, move the light and
+tune the shadows. Save the camera view as a PNG or export the assembly as
+**STEP** or **GLB**. A project ZIP keeps your settings and referenced local
+models. The 3D tab uses WebGL 2 and loads its renderer on demand.
 
 The header offers help, German and English, and light and dark themes. The
 footer provides legal information and analytics settings. Optional usage

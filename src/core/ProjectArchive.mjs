@@ -2,10 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { normalizeRenderPreset } from './AppState.mjs'
+import { ModelAssets } from './ModelAssets.mjs'
+import { StudioSettings } from './StudioSettings.mjs'
 
 const projectFormat = 'pcb-styler-project'
 const legacyProjectFormats = new Set([projectFormat, 'pcb-marker-project'])
 const projectSettingsFile = 'settings.json'
+const maxBytes = 256 * 1024 * 1024
+const maxEntries = 10000
 
 /**
  * Creates and reads portable PCB Styler project ZIP archives.
@@ -13,7 +18,7 @@ const projectSettingsFile = 'settings.json'
 export class ProjectArchive {
     /**
      * Creates a project ZIP containing the current PCB source and settings JSON.
-     * @param {{ sourceFileName?: string, boardSource?: string, sourceBytes?: Uint8Array | null, sourceFormat?: string, side?: string, renderPreset?: string, layerStyles?: Record<string, object>, highlightedFootprints?: readonly string[], highlightColor?: string, badges?: readonly object[], badgeStyle?: object }} snapshot
+     * @param {{ sourceFileName?: string, boardSource?: string, sourceBytes?: Uint8Array | null, modelAssets?: readonly {name: string, bytes: Uint8Array}[], sourceFormat?: string, side?: string, renderPreset?: string, layerStyles?: Record<string, object>, highlightedFootprints?: readonly string[], highlightColor?: string, badges?: readonly object[], badgeStyle?: object, studio?: object }} snapshot
      * @returns {Uint8Array}
      */
     static create(snapshot) {
@@ -38,10 +43,24 @@ export class ProjectArchive {
             settings: ProjectArchive.settingsFromSnapshot(snapshot)
         }
 
-        return zipSync({
+        const models = {}
+        for (const asset of snapshot.modelAssets || []) {
+            const path = ModelAssets.path(asset.name)
+            if (path && ModelAssets.isModelFile(path))
+                models[path] = asset.bytes
+        }
+        const files = {
+            ...models,
             [pcbFileName]: sourceBytes,
             [projectSettingsFile]: strToU8(JSON.stringify(payload, null, 4))
-        })
+        }
+        // Never offer a download that this application could not reopen.
+        const data = Object.values(files)
+        ProjectArchive.#checkSize(
+            data.length,
+            data.reduce((n, file) => n + file.byteLength, 0)
+        )
+        return zipSync(files)
     }
 
     /**
@@ -50,7 +69,12 @@ export class ProjectArchive {
      * @returns {{ boardEntry: { name: string, bytes: Uint8Array }, settings: object } | null}
      */
     static find(entries) {
-        for (const group of ProjectArchive.#entryGroups(entries)) {
+        return ProjectArchive.findInGroups(ProjectArchive.entryGroups(entries))
+    }
+
+    /** Locate project settings after a single expansion of the selected archives. */
+    static findInGroups(groups) {
+        for (const group of groups) {
             const payload = ProjectArchive.#readSettings(group)
             if (!payload) continue
 
@@ -75,21 +99,23 @@ export class ProjectArchive {
 
     /**
      * Creates a settings object from a state snapshot.
-     * @param {{ side?: string, renderPreset?: string, layerStyles?: Record<string, object>, highlightedFootprints?: readonly string[], highlightColor?: string, badges?: readonly object[], badgeStyle?: object }} snapshot
-     * @returns {{ side: string, renderPreset: string, layerStyles: Record<string, object>, highlightedFootprints: readonly string[], highlightColor: string, badges: readonly object[], badgeStyle: object }}
+     * @param {{ side?: string, renderPreset?: string, layerStyles?: Record<string, object>, highlightedFootprints?: readonly string[], highlightColor?: string, badges?: readonly object[], badgeStyle?: object, studio?: object }} snapshot
+     * @returns {{ side: string, renderPreset: string, layerStyles: Record<string, object>, highlightedFootprints: readonly string[], highlightColor: string, badges: readonly object[], badgeStyle: object, studio?: object }}
      */
     static settingsFromSnapshot(snapshot) {
         return {
             side: snapshot.side === 'back' ? 'back' : 'front',
-            renderPreset:
-                snapshot.renderPreset === 'kicad' ? 'kicad' : 'manual',
+            renderPreset: normalizeRenderPreset(snapshot.renderPreset),
             layerStyles: cloneJson(snapshot.layerStyles || {}),
             highlightedFootprints: cloneJson(
                 snapshot.highlightedFootprints || []
             ),
             highlightColor: String(snapshot.highlightColor || '#ff3b2b'),
             badges: cloneJson(snapshot.badges || []),
-            badgeStyle: cloneJson(snapshot.badgeStyle || {})
+            badgeStyle: cloneJson(snapshot.badgeStyle || {}),
+            ...(snapshot.studio && {
+                studio: StudioSettings.normalize(snapshot.studio)
+            })
         }
     }
 
@@ -120,22 +146,52 @@ export class ProjectArchive {
      * @param {{ name: string, bytes: Uint8Array }[]} entries
      * @returns {{ name: string, bytes: Uint8Array }[][]}
      */
-    static #entryGroups(entries) {
-        const groups = [entries || []]
-
-        for (const entry of entries || []) {
-            if (!isZipFile(entry.name)) continue
-
-            const archiveEntries = unzipSync(entry.bytes)
-            groups.push(
-                Object.entries(archiveEntries).map(([name, bytes]) => ({
-                    name,
-                    bytes
-                }))
-            )
+    static entryGroups(entries) {
+        const direct = (entries || []).filter(({ name }) => !isZipFile(name))
+        const groups = [direct]
+        // Keep a single expansion budget across the project and any models.zip.
+        let total = 0
+        let count = 0
+        /** Extract only board inputs and one level of nested model archives. */
+        const extract = (bytes, modelsOnly = false) => {
+            const files = unzipSync(bytes, {
+                /** Check the uncompressed size before allocating the output. */
+                filter({ name, originalSize }) {
+                    const path = ModelAssets.path(name)
+                    if (!path) return false
+                    if (!ModelAssets.isModelFile(path)) {
+                        const base = pathBaseName(path).toLowerCase()
+                        if (modelsOnly) return false
+                        if (
+                            !isSupportedBoardFile(path) &&
+                            !/\.kicad_\w+$/iu.test(path) &&
+                            base !== projectSettingsFile &&
+                            base !== 'models.zip'
+                        )
+                            return false
+                    }
+                    total += originalSize
+                    ProjectArchive.#checkSize(++count, total)
+                    return true
+                }
+            })
+            const group = []
+            for (const [name, data] of Object.entries(files)) {
+                if (isZipFile(name)) group.push(...extract(data, true))
+                else group.push({ name, bytes: data })
+            }
+            return group
         }
-
+        for (const entry of entries || []) {
+            if (isZipFile(entry.name)) groups.push(extract(entry.bytes))
+        }
         return groups
+    }
+
+    /** Bound decompression and the number of records across related ZIP files. */
+    static #checkSize(count, size) {
+        if (count > maxEntries || size > maxBytes)
+            throw new Error('Project ZIP exceeds 256 MiB or 10,000 files.')
     }
 
     /**

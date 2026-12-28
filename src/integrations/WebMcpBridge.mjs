@@ -109,13 +109,13 @@ function createTools(controller) {
         {
             name: 'pcb_styler_set_render_preset',
             description:
-                'Switch the PCB renderer between manual colors and the KiCad preview color preset.',
+                'Switch the PCB renderer between manual colors, KiCad and Altium.',
             inputSchema: {
                 type: 'object',
                 properties: {
                     preset: {
                         type: 'string',
-                        enum: ['manual', 'kicad'],
+                        enum: ['manual', 'kicad', 'altium'],
                         description: 'The render style preset to display.'
                     }
                 },

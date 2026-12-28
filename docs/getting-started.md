@@ -19,6 +19,10 @@ run `npm ci` and `npm start` with Node.js 22, then open
   project. Use **Open folder** for a local project directory where supported.
   A folder opens the first supported board, falling back to the first ZIP if
   there is no board file. For a specific board, select its file directly.
+- Select companion files alongside the board or include them in the project
+  folder, a ZIP or a nested `models.zip`. Use STEP, WRL or a self-contained
+  GLB for local components. Only matching models are saved in the project.
+  A ZIP can contain up to 10,000 relevant entries and 256 MiB of expanded data.
 
 Use **Help** in the header for a quick guide. You can switch between English
 and German and change the light or dark interface independently of the board's
@@ -28,7 +32,9 @@ colors.
 
 1. In **Manual**, use **Color scheme** to apply a palette. **Default** gives
    a dark board with grey pads and silkscreen. Routing details start hidden
-   in this scheme. Select **KiCad** to inspect the full-detail preview.
+   in this scheme. The **KiCad** and **Altium** presets show routing on both
+   sides. A legend lists the profile colors. Switch back to **Manual** to
+   resume editing your own layers.
 2. In **Manual**, use the eye beside a layer to change its visibility. Edit fill color,
    opacity, border color and width where available. Pad holes and via holes
    have independent controls.
@@ -44,18 +50,52 @@ colors.
    edit its text or rotate it. Longer labels become rounded pills. The badge
    controls adjust text and border color, scale and shadow.
 
+## Work in 3D
+
+1. Open a board, then select **3D**. Drag to orbit in **Isometric** or pan in
+   **Top** and **Bottom**. Scroll, pinch or use the zoom buttons. Fit restores
+   the chosen camera preset. Switch to **2D** to edit badges and highlights.
+2. **Follow 2D colors** adapts the layer palette for the board materials.
+   The plain 2D default starts with Copper in 3D to show the routing. Choose a
+   3D palette or enter a color to edit the 3D view independently. Enable
+   the switch to follow 2D again.
+3. For an Altium board with saved material colors, **Use PcbDoc colors**
+   copies its solder mask, copper and core colors into the 3D palette.
+   This differs from the Altium 2D editor profile. To use the underside
+   mask, select **Bottom** before copying. The zone tint is derived.
+   **ECAD Forge green** reproduces the standard green KiCad preview for boards
+   without saved Altium materials.
+4. Adjust brightness, light direction, elevation and warmth. Toggle shadows
+   or adjust strength and softness. **Reset** restores the lighting and shadow
+   defaults. A custom background stays the same when switching the interface
+   theme. On a phone, choose **Colors** or **Light & shadows** below the board.
+5. The 3D view uses WebGL 2. Component geometry comes from local files or
+   embedded models. Missing models can appear as simplified packages. The
+   viewer does not request referenced files from the internet. Hide components
+   to inspect the copper or return to **2D** if WebGL is unavailable.
+
 ## Save and share
 
-| Download    | Contents                                                      |
-| ----------- | ------------------------------------------------------------- |
-| SVG         | Vector drawing of the current view with highlights and badges |
-| PNG         | Raster image with a transparent background outside the board  |
-| Project ZIP | Original KiCad or Altium board and `settings.json`            |
+| Download    | Contents                                                           |
+| ----------- | ------------------------------------------------------------------ |
+| SVG         | Vector drawing of the current view with highlights and badges      |
+| 2D PNG      | Raster image with a transparent background outside the board       |
+| 3D PNG      | Current camera view, including the selected background and shadows |
+| STEP        | Faceted CAD assembly in millimeters, with the selected components  |
+| GLB         | Binary glTF assembly in meters, with materials and a preset camera |
+| Project ZIP | Original board, referenced local models and `settings.json`        |
+
+In 3D, switch off **Show components** to export a bare board. **Cancel** stops
+the conversion. The STEP writer can use triangulated AP242 surfaces on complex
+boards and uses one color for the substrate. GLB keeps a separate edge color.
+For the exact lighting, shadows and background, use PNG. The RP2040 models are
+simplified illustrations. Check clearances against the manufacturer's data.
 
 Save a project before closing the tab, reloading or replacing the board. Reopen
 the ZIP through **Open file** to restore the side, render preset, layer settings,
-highlights, badges and badge style. Share an image if the recipient should
-see only the drawing. A project ZIP discloses the underlying design.
+highlights, badges, badge style, models and 3D settings. Camera positions are
+temporary. Share an image if the recipient should see only the drawing. A
+project ZIP discloses the underlying design and the included model files.
 
 ## Privacy and legal information
 
