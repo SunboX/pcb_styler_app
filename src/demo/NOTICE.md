@@ -25,5 +25,6 @@ The NodeMCU board includes its own STEP models.
 
 These STEP models were changed for ECAD Forge and PCB Styler on 2026-12-28.
 All parts except the pin headers now have the colors and markings of the real
-parts, drawn after photos. The LED on the module also has solder joints. The
-layout and the electrical data are unchanged.
+parts, drawn after photos. The LED on the module also has solder joints. Parts
+beneath its closed shield, which nobody can see, were removed so that the board
+opens faster. The layout and the electrical data are unchanged.
