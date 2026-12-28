@@ -81,8 +81,9 @@ Project documentation and non-code media use
 [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt) unless otherwise marked.
 
 See [NOTICE.md](NOTICE.md) and the [example and icon notices](src/demo/NOTICE.md).
-RP2040 Minimal and the derived artwork use BSD-3-Clause. NodeMCU ESP12 and
-the bundled Tabler icons have separate MIT notices. Keep the corresponding
+RP2040 Minimal and the derived artwork use BSD-3-Clause. Its component models
+from the KiCad library use CC-BY-SA-4.0. NodeMCU ESP12 and the bundled Tabler
+icons have separate MIT notices. Keep the corresponding
 notices with redistributed assets.
 
 Commercial licensing contact — [mail@andrefiedler.de](mailto:mail@andrefiedler.de)

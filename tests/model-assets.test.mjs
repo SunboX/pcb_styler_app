@@ -67,14 +67,14 @@ test('RP2040 models stay present across a project ZIP round-trip, without embedd
     const loader = new BoardFileLoader()
     const result = await loader.loadFiles(files)
     const state = new AppState(result)
-    assert.equal(result.modelAssets.length, 10)
+    assert.equal(result.modelAssets.length, 11)
     const bytes = ProjectArchive.create(state.getSnapshot())
     const archive = unzipSync(bytes)
-    assert.ok(archive['Header-2x18.wrl'].length > 1000)
-    assert.ok(archive['USB-Micro-B.wrl'].length > 1000)
+    assert.ok(archive['PinHeader_2x18_P2.54mm_Vertical.step'].length > 1000)
+    assert.ok(archive['USB_Micro-B.step'].length > 1000)
     assert.doesNotMatch(
         new TextDecoder().decode(archive['settings.json']),
-        /modelAssets|\.wrl/iu
+        /modelAssets|\.step/iu
     )
     const restored = await loader.loadEntries([{ name: 'board.zip', bytes }])
     assert.deepEqual(restored.modelAssets, result.modelAssets)

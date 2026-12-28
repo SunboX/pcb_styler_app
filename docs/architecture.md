@@ -121,8 +121,8 @@ CircuitJSON projection to the same 3D adapter as ECAD Forge. This keeps
 paste apertures distinct from copper pads. The Altium preparator uses the
 full native document, including embedded models and inverted text metrics.
 `ModelAssets` resolves file references from the selection or
-archive and hands off localized model bytes. RP2040 uses ECAD Forge's ten WRL
-packages from `demo/models.zip`. The unpopulated R1 remains empty.
+archive and hands off localized model bytes. RP2040 uses the eleven
+STEP models in `demo/models.zip`. The unpopulated R1 remains empty.
 `pcb-scene3d-viewer` handles geometry, embedded STEP and companion models,
 orbit controls and the GPU lifecycle. `BrowserBundle` packages Three.js,
 Trislate and the worker entry points on the same origin. Model URL fetching
