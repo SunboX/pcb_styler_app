@@ -68,7 +68,9 @@ colors.
     Choosing a 3D color tile or editing a board material switches to independent
     manual colors. Each tile sets a matching **Substrate** color for cut edges
     and exposed laminate. Changing the solder mask adjusts this shade until you
-    override it. Enable **Link with 2D** to follow the drawing again.
+    override it. Zoom in on a cut edge to see the tint of the nearby solder
+    mask and covered pours fade into the core. Enable **Link with 2D** to
+    follow the drawing again.
 
 3. For an Altium board with saved material colors, **Use PcbDoc colors**
    copies its solder mask, copper and core colors into the 3D palette.

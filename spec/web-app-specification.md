@@ -63,7 +63,8 @@ or analytics consent.
    Share the profile while linked and restore independent selections from ZIP.
    Offer solder mask, tracks, pours, substrate and background. Match the
    substrate to each scheme and refresh all exposed edges. Where available,
-   copy Altium material colors from the original board.
+   copy Altium material colors from the original board. Tint cut edges
+   from the nearby mask and covered pours while preserving the core color.
 3. Update brightness, direction, elevation, warmth, shadow strength and
    softness without resetting the camera. Allow disabling shadows.
 4. Keep renderer, helpers and workers on the app origin. Do not fetch
