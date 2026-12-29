@@ -41,6 +41,10 @@ a desktop and a phone-sized viewport.
    NodeMCU ESP12 separately. Match their editor colors to the chosen scheme.
 3. Load a direct board file, select a folder and drop a ZIP. Try an unsupported
    file and recover with a valid board. Check file information and status.
+   In Safari on iPhone or iPad, use **Open file** and browse to a folder
+   containing a `.kicad_pcb`, a `.PcbDoc` and a ZIP. All three must be
+   selectable. Open each board directly. Keep `application/octet-stream` in
+   the file filter so iOS offers files with unregistered extensions.
 4. For both formats switch sides, zoom, press the percentage to fit the board,
    and enter and leave the expanded canvas. Pinch the board on a touch screen
    and a trackpad. The spot between the fingers stays in place, the page keeps

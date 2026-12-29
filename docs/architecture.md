@@ -107,6 +107,10 @@ keeps one copy of each XML pad number. Before SVG or PNG export, the Altium
 scene loses its HTML wrapper and receives the SVG namespace. This also applies
 to exports produced via WebMCP.
 
+For 2D PNG exports, `AppView` sets the SVG root's pixel dimensions to the
+canvas size before decoding the image. This preserves the board proportions
+in Firefox and leaves the downloadable SVG scalable.
+
 ## Server Endpoints
 
 - `GET /api/health`: liveness check.

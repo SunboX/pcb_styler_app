@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { RenderPalette } from './RenderPalette.mjs'
+import { PcbSvgRendererDecorator } from './PcbSvgRendererDecorator.mjs'
 import { BadgeControls } from './BadgeControls.mjs'
 import { ViewMessages } from './ViewMessages.mjs'
 
@@ -928,13 +929,19 @@ function loadImage(url) {
  * @returns {Promise<HTMLCanvasElement>}
  */
 async function svgToPngCanvas(documentRef, svg) {
+    const size = resolvePngSize(svg)
+    // Firefox can decode a viewBox alone into a 300 × 150 viewport. Match the
+    // image to the canvas before decoding so drawImage preserves the geometry.
+    const set = PcbSvgRendererDecorator.setAttribute
+    const sized = svg.replace(/^<svg\b[^>]*>/u, (root) =>
+        set(set(root, 'width', size.width), 'height', size.height)
+    )
     const imageUrl = URL.createObjectURL(
-        new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
+        new Blob([sized], { type: 'image/svg+xml;charset=utf-8' })
     )
 
     try {
         const image = await loadImage(imageUrl)
-        const size = resolvePngSize(svg)
         const canvas = documentRef.createElement('canvas')
         canvas.width = size.width
         canvas.height = size.height

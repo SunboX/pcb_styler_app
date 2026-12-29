@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict'
+import { resolveObjectURL } from 'node:buffer'
 import test from 'node:test'
 import { AppView } from '../src/ui/AppView.mjs'
 import { ViewMessages } from '../src/ui/ViewMessages.mjs'
@@ -167,6 +168,46 @@ test('layer controls retain input values and expose translated accessible names'
     assert.equal(visibility['aria-label'], 'Show Copper zones')
     assert.equal(label.firstChild.textContent, 'Transparency')
     assert.equal(input.value, '42')
+})
+
+test('PNG decoding uses the board aspect ratio before drawing to the canvas', async (t) => {
+    const original = globalThis.Image
+    t.after(() => {
+        if (original === undefined) delete globalThis.Image
+        else globalThis.Image = original
+    })
+    let source
+    globalThis.Image = class {
+        /** Capture the SVG sent to the browser's image decoder. */
+        set src(url) {
+            source = resolveObjectURL(url).text()
+            this.onload()
+        }
+    }
+    const canvas = {
+        getContext: () => ({ clearRect() {}, drawImage() {} }),
+        toDataURL: () => 'data:image/png;base64,'
+    }
+    const doc = new FakeDocument({})
+    doc.createElement = () => canvas
+    const view = new AppView(doc)
+    const shape = '<rect width="8" height="4"/>'
+    for (const [viewBox, attributes, width, height] of [
+        ['-7 2 12 30', '', 120, 300],
+        ['0 0 42 21', ' width="100%" height="100%"', 420, 210]
+    ]) {
+        const svg = `<svg viewBox="${viewBox}"${attributes}>${shape}</svg>`
+        await view.renderPngDataUrl(svg)
+        const decoded = await source
+        const root = decoded.slice(0, decoded.indexOf('>'))
+        assert.deepEqual([canvas.width, canvas.height], [width, height])
+        assert.deepEqual(root.match(/ width="[^"]*"/gu), [` width="${width}"`])
+        assert.deepEqual(root.match(/ height="[^"]*"/gu), [
+            ` height="${height}"`
+        ])
+        assert.ok(root.includes(`viewBox="${viewBox}"`))
+        assert.ok(decoded.endsWith(shape + '</svg>'))
+    }
 })
 
 class FakeDocument {

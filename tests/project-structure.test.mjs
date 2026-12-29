@@ -251,6 +251,7 @@ test('landing and editor accept local board, project ZIP and folder inputs', asy
     const file = inputs.find((input) => input.id === 'fileInput')
     const folder = inputs.find((input) => input.id === 'folderInput')
     assert.equal(file.type, 'file')
+    assert.ok('multiple' in file)
     assert.equal(folder.type, 'file')
     assert.ok('webkitdirectory' in folder && 'multiple' in folder)
     const accepted = file.accept
@@ -259,6 +260,8 @@ test('landing and editor accept local board, project ZIP and folder inputs', asy
         .map((ext) => ext.trim())
     for (const ext of ['.kicad_pcb', '.pcbdoc', '.zip'])
         assert.ok(accepted.includes(ext))
+    // Safari on iOS greys out board files whose extensions have no registered type.
+    assert.ok(accepted.includes('application/octet-stream'))
     const pickers = tags(html, 'button').map((button) => button['data-pick'])
     assert.ok(pickers.filter((target) => target === file.id).length >= 2)
     assert.ok(pickers.includes(folder.id))
