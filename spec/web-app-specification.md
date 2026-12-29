@@ -121,9 +121,14 @@ exports. The application works without an account or analytics consent.
    Never place board data in the address. Keep file names, badge texts and
    custom settings in the fragment. Check every value and download boards
    from GitHub only.
-5. Where `navigator.modelContext.registerTool` is available, expose the
-   [WebMCP tools](../docs/webmcp.md) for active board state, styling,
-   annotations and image export. The app must also start without WebMCP.
+5. On permitted secure pages expose the twelve [WebMCP tools](../docs/webmcp.md)
+   for board state, styling, annotations and 2D image export. Prefer
+   `document.modelContext`, support the older navigator API and load the local
+   polyfill only when needed. Respect policy denials. Missing APIs and failed
+   registrations must leave the app usable. Retrying registration must preserve
+   existing tools. Reject invalid or already cancelled calls before editing.
+   Report the active view, visible side and board units. Return images directly
+   to the caller without starting downloads or uploading files.
 
 ## 5. Interface and privacy
 

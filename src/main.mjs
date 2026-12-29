@@ -27,7 +27,14 @@ async function bootstrap() {
     initializeAnalyticsConsent(document.documentElement.lang)
     new LegalDialogController().initialize()
     await controller.init()
-    webMcp.register()
+    // Register independently of opening a board or restoring a shared link.
+    void webMcp
+        .register()
+        .then(({ failed }) => {
+            if (failed?.length)
+                console.warn('WebMCP could not register', failed)
+        })
+        .catch(() => console.warn('WebMCP is unavailable.'))
     await Promise.all([
         loadVersion(view),
         new LinkState(state, controller, shell).initialize()

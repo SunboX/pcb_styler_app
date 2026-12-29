@@ -44,6 +44,7 @@ export function createLocalAssetApp(options) {
                     ServerAssetVersioner.rewriteStylesheet(source, version)
                 )
             }
+            res.setHeader('Origin-Agent-Cluster', '?1')
             sendNoStore(
                 res,
                 'html',

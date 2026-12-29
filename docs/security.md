@@ -17,9 +17,10 @@ A **Project ZIP** includes the original board and JSON settings. Anyone with
 the ZIP can read that design. Review exported images for sensitive labels or
 component references before sharing them.
 
-Browsers with WebMCP support can expose the active board's state, controls and
-SVG or PNG output to an authorized browser assistant. Review that assistant's
-permissions before opening confidential work. See the [tool list](webmcp.md).
+WebMCP exposes the active board's file name, state, controls and SVG or PNG
+output to compatible clients. The optional polyfill loads from the same origin.
+Review your browser assistant's permissions before opening confidential work.
+See the [tool list](webmcp.md) for what each call returns.
 
 ## Links
 

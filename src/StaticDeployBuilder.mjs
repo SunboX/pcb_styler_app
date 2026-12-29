@@ -119,6 +119,7 @@ export class StaticDeployBuilder {
             '    AddType text/javascript .mjs\n' +
             '</IfModule>\n' +
             '<IfModule mod_headers.c>\n' +
+            '    Header set Origin-Agent-Cluster "?1"\n' +
             '    <FilesMatch "\\.(?:html|css|mjs|js|json|wasm|svg|woff2|webp|png|kicad_pcb|PcbDoc)$">\n' +
             '        Header set Cache-Control "' +
             noStoreCacheControl +

@@ -103,14 +103,28 @@ export class AppController {
 
     /**
      * Returns a stable state snapshot for integration consumers.
-     * @returns {{ app: string, sourceFileName: string, side: string, renderPreset: string, status: string, loaded: boolean, board: object | null, footprints: object[], hoveredComponent: object | null, layerStyles: object, highlightedFootprints: readonly string[], highlightColor: string, badges: readonly object[], badgeStyle: object }}
+     * @returns {{ app: string, sourceFileName: string, sourceFormat: string, coordinateUnit: 'mm' | 'mil' | null, activeView: '2d' | '3d', visibleSide: string, side: string, studio: object, renderPreset: string, status: string, loaded: boolean, board: object | null, footprints: object[], hoveredComponent: object | null, layerStyles: object, highlightedFootprints: readonly string[], highlightColor: string, badges: readonly object[], badgeStyle: object }}
      */
     getPublicState() {
         const snapshot = this.#state.getSnapshot()
+        const sourceFormat = snapshot.board
+            ? snapshot.sourceFormat ||
+              (isAltiumPcbModel(snapshot.board) ? 'altium' : 'kicad')
+            : ''
         return {
             app: 'PCB Styler',
             sourceFileName: snapshot.sourceFileName,
+            sourceFormat,
+            coordinateUnit: !sourceFormat
+                ? null
+                : sourceFormat === 'altium'
+                  ? 'mil'
+                  : 'mm',
+            activeView: this.#studioPlane ? '3d' : '2d',
+            // The camera can face a different side than the flat image exports.
+            visibleSide: this.#studioPlane?.() ?? snapshot.side,
             side: snapshot.side,
+            studio: snapshot.studio,
             renderPreset: snapshot.renderPreset,
             status: snapshot.status,
             loaded: Boolean(snapshot.board),
@@ -175,7 +189,12 @@ export class AppController {
      * @returns {object}
      */
     toggleFootprintHighlight(footprintId) {
-        this.#handleComponentToggle(footprintId)
+        const { board } = this.#requireBoard('highlighting components')
+        const id = String(footprintId || '').trim()
+        if (!id || !findFootprint(board, id)) {
+            throw new Error('Footprint id not found on the open board.')
+        }
+        this.#handleComponentToggle(id)
         return this.getPublicState()
     }
 
@@ -184,12 +203,13 @@ export class AppController {
      * @returns {object}
      */
     clearHighlights() {
+        this.#requireBoard('clearing highlights')
         this.#handleClearHighlights()
         return this.getPublicState()
     }
 
     /**
-     * Resolve the camera face only when placing a badge. The flat view keeps
+     * Resolve the camera face on demand. The flat view keeps
      * its own face and catches up once when it becomes visible again.
      * @param {(() => 'front' | 'back') | null} resolve
      */
@@ -206,10 +226,7 @@ export class AppController {
      * @returns {{ badge: object, state: object }}
      */
     addBadge(input = {}) {
-        const snapshot = this.#state.getSnapshot()
-        if (!snapshot.board) {
-            throw new Error('Open a board before adding badges.')
-        }
+        const snapshot = this.#requireBoard('adding badges')
 
         const side =
             normalizeSide(input.side) || this.#studioPlane?.() || snapshot.side
@@ -238,7 +255,7 @@ export class AppController {
      * @returns {object}
      */
     updateBadge(id, patch) {
-        this.#updateBadge(id, normalizeBadgePatch(patch))
+        this.#updateBadge(this.#requireBadge(id), normalizeBadgePatch(patch))
         return this.getPublicState()
     }
 
@@ -248,7 +265,7 @@ export class AppController {
      * @returns {object}
      */
     removeBadge(id) {
-        this.#handleRemoveBadge(id)
+        this.#handleRemoveBadge(this.#requireBadge(id))
         return this.getPublicState()
     }
 
@@ -257,8 +274,7 @@ export class AppController {
      * @returns {{ fileName: string, svg: string }}
      */
     exportSvgForAgent() {
-        const snapshot = this.#state.getSnapshot()
-        if (!snapshot.board) throw new Error('Open a board before SVG export.')
+        const snapshot = this.#requireBoard('SVG export')
 
         return {
             fileName: exportFileName(snapshot.sourceFileName, 'svg'),
@@ -271,8 +287,7 @@ export class AppController {
      * @returns {Promise<{ fileName: string, mimeType: string, dataUrl: string }>}
      */
     async exportPngForAgent() {
-        const snapshot = this.#state.getSnapshot()
-        if (!snapshot.board) throw new Error('Open a board before PNG export.')
+        const snapshot = this.#requireBoard('PNG export')
 
         return {
             fileName: exportFileName(snapshot.sourceFileName, 'png'),
@@ -281,6 +296,32 @@ export class AppController {
                 BoardSvgRenderer.standaloneSvg(this.#renderSvg(snapshot))
             )
         }
+    }
+
+    /**
+     * Require an open document before an annotation or export request.
+     * @param {string} action Requested action.
+     * @returns {object} Current board snapshot.
+     */
+    #requireBoard(action) {
+        const snapshot = this.#state.getSnapshot()
+        if (!snapshot.board)
+            throw new Error('Open a board before ' + action + '.')
+        return snapshot
+    }
+
+    /**
+     * Reject stale badge ids before changing state or redrawing the board.
+     * @param {string} id Requested badge.
+     * @returns {string} Existing badge id.
+     */
+    #requireBadge(id) {
+        const { badges } = this.#requireBoard('editing badges')
+        const clean = String(id || '').trim()
+        if (!badges.some((badge) => badge.id === clean)) {
+            throw new Error('Badge id not found on the open board.')
+        }
+        return clean
     }
 
     /**
@@ -783,6 +824,23 @@ function summarizeFootprints(board) {
 }
 
 /**
+ * Resolves the same id used by the board views without building all summaries.
+ * @param {object} board Loaded board.
+ * @param {string} id Public footprint id.
+ * @returns {object | undefined}
+ */
+function findFootprint(board, id) {
+    if (isAltiumPcbModel(board)) {
+        return board.pcb?.components?.find(
+            (item, index) => componentFootprintId(item, index) === id
+        )
+    }
+    return board.footprints?.find(
+        (item) => String(item?.id || '').trim() === id
+    )
+}
+
+/**
  * Creates compact public information for the currently hovered component.
  * @param {object | null} board
  * @param {unknown} footprintId
@@ -804,9 +862,7 @@ function summarizeHoveredComponent(board, footprintId) {
  * @returns {object}
  */
 function summarizeHoveredKicadComponent(board, id) {
-    const footprint = (board.footprints || []).find(
-        (item) => String(item?.id || '').trim() === id
-    )
+    const footprint = findFootprint(board, id)
     if (!footprint) return { id, sourceFormat: 'KiCad' }
 
     return compactComponentInfo({
@@ -834,10 +890,7 @@ function summarizeHoveredKicadComponent(board, id) {
  * @returns {object}
  */
 function summarizeHoveredAltiumComponent(board, id) {
-    const components = board.pcb?.components || []
-    const component = components.find(
-        (item, index) => componentFootprintId(item, index) === id
-    )
+    const component = findFootprint(board, id)
     if (!component) return { id, sourceFormat: 'Altium' }
 
     return compactComponentInfo({

@@ -31,6 +31,7 @@ test('local asset server serves versioned browser module graph', async (t) => {
     const indexHtml = await indexResponse.text()
 
     assert.match(indexResponse.headers.get('cache-control') || '', /no-store/)
+    assert.equal(indexResponse.headers.get('origin-agent-cluster'), '?1')
     assert.equal(indexResponse.status, 200)
     assert.match(indexHtml, new RegExp('/style\\.css\\?v=' + pkg.version))
     assert.match(indexHtml, new RegExp('/main\\.mjs\\?v=' + pkg.version))
@@ -98,7 +99,9 @@ test('local asset server serves versioned browser module graph', async (t) => {
     const css = await fetch(baseUrl + '/style.css')
     assert.ok((await css.text()).includes('.css?v=' + pkg.version))
     const licenses = await fetch(baseUrl + '/licenses.txt')
-    assert.match(await licenses.text(), /GNU AFFERO GENERAL PUBLIC LICENSE/u)
+    const notices = await licenses.text()
+    assert.match(notices, /GNU AFFERO GENERAL PUBLIC LICENSE/u)
+    assert.ok(notices.includes('@w3c/webmcp-polyfill/LICENSE'))
     for (const file of ['/server.mjs', '/node_modules/fflate/esm/browser.js']) {
         const result = await fetch(baseUrl + file)
         assert.equal(result.status, 404)

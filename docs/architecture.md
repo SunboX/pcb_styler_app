@@ -26,7 +26,8 @@ the same local browser pipeline.
 - `src/core/AppState.mjs`: normalized state container with subscriptions.
 - `kicad-toolkit`: KiCad S-expression parsing, board model extraction, direct `.kicad_pcb` and `.zip` loading, geometry helpers, stroke-font primitives, and base SVG rendering.
 - `altium-toolkit`: Altium `.PcbDoc` parsing and deterministic PCB SVG rendering.
-- `src/integrations/WebMcpBridge.mjs`: feature-detected early WebMCP tool registration.
+- `src/integrations/WebMcpRuntime.mjs` selects a permitted browser provider or loads the bundled WebMCP polyfill on demand.
+- `src/integrations/WebMcpBridge.mjs` owns the [WebMCP tool catalog](webmcp.md), validates calls and manages registration for the active editor.
 - `src/ui/BadgeControls.mjs`: badge list, style controls, and SVG drag handling.
 - `src/ui/BoardSvgRenderer.mjs`: format-aware renderer routing for KiCad and Altium PCB models.
 - `src/ui/PcbSvgRendererDecorator.mjs`: shared app-owned SVG decoration pipeline for render palette styling, component highlights, badge overlays, and SVG attribute helpers.
@@ -49,7 +50,7 @@ the same local browser pipeline.
 6. `AppState` stores the active board, text or binary board source, source filename and format, selected side, render preset, render layer styles, highlighted footprints, hover footprint, highlight color, badges, badge style, and status.
 7. `BoardSvgRenderer` routes KiCad models to the app-local `KicadPcbSvgRenderer`, which calls `KicadPlainSvgRenderer.renderPcb` from `kicad-toolkit/extensions`, and routes Altium models to the app-local `AltiumPcbSvgRenderer`, which calls `altium-toolkit`'s base `PcbSvgRenderer`; both wrappers then pass toolkit SVG output through `PcbSvgRendererDecorator` with format-specific class and geometry adapters.
 8. `AppController` derives compact hovered component information from the active board and hover footprint id, then `AppView` inserts the SVG, delegates component click/hover events from shared footprint hit areas, renders the right-sidebar hover info panel, converts badge drags to board coordinates, updates the footer version node, and handles SVG/transparent-PNG/project ZIP download creation.
-9. `WebMcpBridge` registers agent-facing tools against `navigator.modelContext` when the early WebMCP API is available; tools call public controller methods that reuse the same state updates as UI actions.
+9. `WebMcpBridge` registers tools asynchronously while the app restores the view. Tools call public controller methods that reuse the same state updates as UI actions. Registration failures leave the editor available.
 
 ## Links to a view
 

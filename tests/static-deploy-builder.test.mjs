@@ -119,14 +119,17 @@ test('static deploy contains self-hosted browser bundles and legal pages', async
         assert.equal(typeof module[api], 'function', file)
     }
     const licenses = await read('licenses.txt')
+    assert.ok(licenses.includes('@w3c/webmcp-polyfill/LICENSE'))
     assert.match(licenses, /GNU AFFERO GENERAL PUBLIC LICENSE/u)
     assert.match(licenses, /Arjun Barrett/u)
     assert.match(licenses, /PCB Scene3D Viewer/u)
     assert.match(licenses, /three\.js authors/u)
     assert.match(licenses, /Trislate/u)
     assert.match(licenses, /Alexander Milevski/u)
-    assert.match(await read('.htaccess'), /Cache-Control.*no-store/u)
-    assert.match(await read('.htaccess'), /AddType text\/javascript \.mjs/u)
+    const policy = await read('.htaccess')
+    assert.match(policy, /Cache-Control.*no-store/u)
+    assert.ok(policy.includes('Header set Origin-Agent-Cluster "?1"'))
+    assert.match(policy, /AddType text\/javascript \.mjs/u)
     assert.match(
         await read('robots.txt'),
         /^Sitemap: https:\/\/pcb-styler\.app\/sitemap\.xml$/m

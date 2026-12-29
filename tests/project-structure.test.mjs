@@ -663,9 +663,9 @@ test('legal footer links real localized pages, settings, contacts and the app ve
 })
 
 /**
- * Verifies early WebMCP integration is wired at bootstrap.
+ * Verifies WebMCP integration is wired at bootstrap.
  */
-test('app registers early WebMCP tools at bootstrap', async () => {
+test('app registers WebMCP tools at bootstrap', async () => {
     const mainSource = await readFile(new URL('src/main.mjs', root), 'utf8')
     const bridgeSource = await readFile(
         new URL('src/integrations/WebMcpBridge.mjs', root),
@@ -678,7 +678,7 @@ test('app registers early WebMCP tools at bootstrap', async () => {
 
     assert.match(mainSource, /WebMcpBridge/)
     assert.match(mainSource, /register\(\)/)
-    assert.match(bridgeSource, /navigator\.modelContext/)
+    assert.match(bridgeSource, /WebMcpRuntime\.resolve\(\)/)
     assert.match(bridgeSource, /registerTool/)
     assert.match(bridgeSource, /pcb_styler_get_state/)
     assert.match(bridgeSource, /pcb_styler_export_png/)

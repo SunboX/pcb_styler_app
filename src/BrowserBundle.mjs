@@ -120,6 +120,7 @@ export class BrowserBundle {
     static async licenses(projectRoot) {
         const paths = [
             'LICENSE',
+            'node_modules/@w3c/webmcp-polyfill/LICENSE',
             'node_modules/altium-toolkit/LICENSE',
             'node_modules/kicad-toolkit/LICENSE',
             'node_modules/kicad-toolkit/LICENSES/GPL-3.0-or-later.txt',
