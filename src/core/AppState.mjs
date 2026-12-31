@@ -36,7 +36,11 @@ export class AppState {
             renderPreset: normalizeRenderPreset(initial.renderPreset),
             status: String(initial.status || 'Ready.'),
             layerStyles,
-            studio: StudioSettings.forBoard(layerStyles, initial.studio),
+            studio: StudioSettings.forBoard(
+                layerStyles,
+                initial.studio,
+                initial.board?.solderMaskColor
+            ),
             highlightedFootprints: normalizeFootprintIds(
                 initial.highlightedFootprints
             ),
@@ -142,7 +146,8 @@ export class AppState {
         if ('board' in patch) {
             this.#state.studio = StudioSettings.forBoard(
                 this.#state.layerStyles,
-                patch.studio
+                patch.studio,
+                patch.board?.solderMaskColor
             )
         } else {
             if ('studio' in patch) {

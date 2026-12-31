@@ -294,9 +294,17 @@ export class BoardFileLoader {
             throw new Error('KiCad loader result does not contain a PCB board.')
         }
 
+        // The toolkit already resolved the stackup palette when loading the project.
+        const rows = result.documents?.[0]
+        const solderMaskColor = Array.isArray(rows)
+            ? rows.find(
+                  /** Find the physical board among the CircuitJSON rows. */
+                  (row) => row?.type === 'pcb_board'
+              )?.solder_mask_color
+            : undefined
         return {
             ...result,
-            board,
+            board: solderMaskColor ? { ...board, solderMaskColor } : board,
             sourceFileName:
                 result.sourceFileName ||
                 boardEntry?.name ||

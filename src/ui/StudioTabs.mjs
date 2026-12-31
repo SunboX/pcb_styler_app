@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { StudioControls } from './StudioControls.mjs'
+import { StudioModels } from './StudioModels.mjs'
 import { StudioSettings } from '../core/StudioSettings.mjs'
 
 /** Find one installed control. */
@@ -207,6 +208,7 @@ export class StudioTabs {
             )
         if (newBoard) {
             this.#generation++
+            StudioModels.mount($('#studioModels'), null)
             this.#ready = false
             this.#camera = 'isometric'
             this.#exportStatus(false)
@@ -247,8 +249,12 @@ export class StudioTabs {
         )
     }
 
-    /** Only actual PcbDoc appearance records enable the original material shortcut. */
+    /** Restore the file's physical colors independently of the current editor scheme. */
     #filePalette() {
+        const mask = StudioSettings.fromKicad(
+            this.#snapshot.board?.solderMaskColor
+        )
+        if (mask) return mask
         const colors = StudioSettings.fromAltium(
             this.#snapshot.board?.pcb?.appearance3d,
             this.#showBottom() ? 'back' : 'front'
@@ -275,6 +281,7 @@ export class StudioTabs {
                 ? { ...style, ...style.back }
                 : style
         const visible = StudioSettings.materials(display)
+        $('#studioModels').disabled = !style.components
         const filePalette = this.#filePalette()
         this.#pressed(
             '#studioPresetControls button',
@@ -430,6 +437,7 @@ export class StudioTabs {
             )
             if (generation !== this.#generation) return
             this.#ready = true
+            StudioModels.mount($('#studioModels'), studio)
             this.#feedback('ready')
         } catch (error) {
             if (generation !== this.#generation) return

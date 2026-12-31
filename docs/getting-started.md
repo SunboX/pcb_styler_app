@@ -63,7 +63,8 @@ colors.
    on, switching profiles in either tab changes both views. Switch it off for
    independent profiles. The fixed profiles use the corresponding copper
    colors on each side. Return to **Manual** to restore your own materials.
-   The plain 2D default starts with Copper in 3D to show the routing.
+   When you open an unstyled KiCad board, 3D starts with the solder mask
+   color from its stackup if available. Otherwise it starts with Copper.
 
     Choosing a 3D color tile or editing a board material switches to independent
     manual colors. Each tile sets a matching **Substrate** color for cut edges
@@ -72,16 +73,18 @@ colors.
     mask and covered pours fade into the core. Enable **Link with 2D** to
     follow the drawing again.
 
-3. For an Altium board with saved material colors, **Use PcbDoc colors**
+3. Choose **Use board colors** to restore a KiCad board's solder mask and
+   covered copper. The front color applies to both sides, with the back
+   color as a fallback. For Altium boards, **Use board colors**
    copies its solder mask, copper and core colors into the 3D palette.
    This differs from the Altium 2D editor profile. To use the underside
    mask, select **Bottom** before copying. The zone tint is derived.
    **ECAD Forge green** reproduces the standard green KiCad preview for boards
-   without saved Altium materials.
+   without saved colors.
 
     **Tracks under solder mask** covers tracks and copper zones as in ECAD
     Forge. Both then show a lighter tint of the solder mask, and their color
-    fields are locked. **Use PcbDoc colors** and **ECAD Forge green** switch it
+    fields are locked. **Use board colors** and **ECAD Forge green** switch it
     on. The four color tiles and **Link with 2D** switch it off and show the
     copper color. You can change it at any time without losing your colors.
 
@@ -94,6 +97,12 @@ colors.
    Hiding components temporarily disables the switch and preserves your
    choice. The project ZIP saves it and the 3D PNG shows the selected finish.
    STEP and GLB omit generated solder in either setting.
+   Under **Individual models**, toggle a model to inspect the rest of the
+   component. For example, hide a cell while keeping its holder visible.
+   These controls appear when a part has multiple loaded model files or
+   placements. Their settings affect this view and the 3D PNG. They reset
+   when you reopen the board. STEP, GLB and the project ZIP keep all models
+   when **Show components** is enabled.
 6. The 3D view uses WebGL 2. Component geometry comes from local files or
    embedded models. Missing models can appear as simplified packages. The
    viewer does not request referenced files from the internet. Hide components

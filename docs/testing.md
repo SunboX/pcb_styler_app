@@ -76,6 +76,12 @@ a desktop and a phone-sized viewport.
 
 ## 3D checks
 
+- Open a KiCad board with a named black mask and two models on one part.
+  Verify covered copper, change schemes, then restore **Use board colors**.
+  Hide one model, cycle **Show components** and return from 2D. Check the
+  remaining model and PNG. Re-enable the hidden model with the keyboard.
+  Load a board with single models only and check that the group disappears.
+
 - On both demos, select two parts, clear one, then hide the components.
   Check the outline against the footprint. Orbiting or pinching must leave
   the selection intact. Try **Annotate** at phone width.

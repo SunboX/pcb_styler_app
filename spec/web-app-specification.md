@@ -73,7 +73,10 @@ exports. The application works without an account or analytics consent.
    completely on top of the pours that they cross, as in 2D.
    Offer **Tracks under solder mask** to tint tracks and pours like the mask,
    as in ECAD Forge. Switch it on with the PcbDoc and ECAD Forge colors and off
-   with the four schemes. Default to off for new boards and older projects.
+   with the four schemes. For an unstyled KiCad file with a recognized mask,
+   use its color on both sides and enable covered copper. Prefer the front
+   mask when the two sides differ. Preserve explicit style choices and use
+   the existing defaults for files without a recognized color.
    Apply it to PNG, STEP and GLB and keep it in the ZIP.
 3. Update brightness, direction, elevation, warmth, shadow strength and
    softness without resetting the camera. Allow disabling shadows.
@@ -95,6 +98,11 @@ exports. The application works without an account or analytics consent.
    Place badges on the camera-facing side, allow dragging, text, rotation
    and style edits, and keep each badge anchored when zooming or orbiting.
    Expose these controls on desktop and mobile.
+
+7. Show **Individual models** for each component with at least two loaded
+   placements. Toggling one must preserve the others, including placements of
+   the same file. Retain the choice across tab changes and the global switch.
+   Apply it to the 3D preview and PNG only. Clear it on board replacement.
 
 ## 4. Export and restore
 

@@ -75,6 +75,21 @@ export class StudioSettings {
         }
     }
 
+    /** Resolve KiCad's shared 3D mask as the editable colors of a finished board. */
+    static fromKicad(mask) {
+        if (typeof mask !== 'string' || !/^#[0-9a-f]{6}$/i.test(mask))
+            return null
+        const surface = CoveredCopper.surface(mask)
+        const copper = CoveredCopper.color(surface)
+        return {
+            surface,
+            edge: StudioSettings.substrate(surface),
+            tracks: copper,
+            fills: copper,
+            coveredTracks: true
+        }
+    }
+
     /** Convert the packed, physical Altium material colors to editable fields. */
     static fromAltium(appearance, side = 'front') {
         if (!appearance) return null
@@ -132,18 +147,24 @@ export class StudioSettings {
     /**
      * Starts a board with its own 2D palette and optional saved 3D settings.
      * The unstyled 2D preset uses black with hidden tracks, so start with
-     * the copper palette in 3D until the user chooses a layer style.
+     * the file mask or copper palette in 3D until the user chooses a style.
      * @param {Record<string, object>} layerStyles
      * @param {unknown} [studio]
+     * @param {string} [mask] Authored color for a fresh KiCad board.
      * @returns {Readonly<object>}
      */
-    static forBoard(layerStyles, studio) {
+    static forBoard(layerStyles, studio, mask) {
         // Edits to unrelated 2D layers (e.g. pad labels) must not switch
         // a linked copper board back to the black substrate.
         const palette = StudioSettings.fromLayers(layerStyles)
         const isStandard = Object.entries(StudioSettings.#standard).every(
             ([key, value]) => palette[key] === value
         )
+        if (isStandard && !studio) {
+            const file = StudioSettings.fromKicad(mask)
+            if (file)
+                return StudioSettings.normalize({ ...file, linked: false })
+        }
         const colors = isStandard ? StudioSettings.#copper : palette
         const settings = StudioSettings.normalize(studio, colors)
         if (!settings.linked) return settings

@@ -139,9 +139,14 @@ export class ViewLink {
      * Converts a link to settings for the state container, which validates them.
      * @param {ReturnType<typeof ViewLink.read>} link
      * @param {{ id: string, reference: string }[]} footprints Parts of the opened board.
+     * @param {string} [mask] Original KiCad mask for an unstyled link.
      * @returns {object}
      */
-    static settings({ side, profile, scheme, components, edits }, footprints) {
+    static settings(
+        { side, profile, scheme, components, edits },
+        footprints,
+        mask
+    ) {
         const layerStyles = RenderPalette.mergeStyles(
             StylePresets.create(scheme),
             edits.layers ?? {}
@@ -150,7 +155,11 @@ export class ViewLink {
             side,
             renderPreset: profile,
             layerStyles,
-            studio: StudioSettings.forBoard(layerStyles, edits.studio),
+            studio: StudioSettings.forBoard(
+                layerStyles,
+                edits.studio,
+                profile === 'manual' ? mask : undefined
+            ),
             highlightedFootprints: components
                 .map(
                     (name) =>
@@ -206,9 +215,20 @@ export class ViewLink {
             for (const [key, style] of Object.entries(layerStyles))
                 layers[key] = difference(style, defaults.layerStyles[key])
         }
+        const studioEdits = difference(
+            studio,
+            StudioSettings.forBoard(layerStyles)
+        )
+        // With an authored mask, linking 3D back to default 2D colors is itself an edit.
+        if (
+            snapshot.board?.solderMaskColor &&
+            scheme === 'default' &&
+            studio.linked
+        )
+            studioEdits.linked = true
         return {
             layers: compact(layers),
-            studio: difference(studio, StudioSettings.forBoard(layerStyles)),
+            studio: studioEdits,
             badgeStyle: difference(badgeStyle, defaults.badgeStyle),
             ...(highlightColor !== defaults.highlightColor && {
                 highlightColor

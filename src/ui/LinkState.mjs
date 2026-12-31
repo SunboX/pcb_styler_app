@@ -62,7 +62,10 @@ export class LinkState {
             const { footprints } = this.#controller.getPublicState()
             this.#link = null
             this.#place = link.place
-            this.#state.patch(ViewLink.settings(link, footprints))
+            const { board } = this.#state.getSnapshot()
+            this.#state.patch(
+                ViewLink.settings(link, footprints, board?.solderMaskColor)
+            )
             this.#show()
         } else {
             this.#state.setValue(
@@ -75,10 +78,10 @@ export class LinkState {
     /**
      * Supplies the settings of the link together with its board. Any other
      * board ends the wait, so annotations never land on the wrong design.
-     * @param {{ source?: object, sourceFileName: string, footprints: object[] }} board
+     * @param {{ source?: object, sourceFileName: string, solderMaskColor?: string, footprints: object[] }} board
      * @returns {object | null}
      */
-    #opened({ source, sourceFileName, footprints }) {
+    #opened({ source, sourceFileName, footprints, solderMaskColor }) {
         this.#source = source ?? {
             document: sourceFileName.split(/[\\/]/).pop()
         }
@@ -86,7 +89,7 @@ export class LinkState {
         this.#link = null
         if (!link || !ViewLink.isSame(link.source, this.#source)) return null
         this.#place = link.place
-        return ViewLink.settings(link, footprints)
+        return ViewLink.settings(link, footprints, solderMaskColor)
     }
 
     /** A failed link keeps its address for another try. A closed board clears it. */

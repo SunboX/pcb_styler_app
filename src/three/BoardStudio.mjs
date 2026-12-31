@@ -156,6 +156,34 @@ export class BoardStudio {
         })
     }
 
+    /** Group only individually controllable placements, even for repeated filenames. */
+    static modelGroups(runtime, components) {
+        const groups = []
+        const seen = new Set()
+        for (const { componentKey, designator } of components) {
+            const key = String(componentKey || designator || '').trim()
+            if (!key || seen.has(key)) continue
+            seen.add(key)
+            const models = runtime.getComponentModels(key)
+            if (models.length > 1)
+                groups.push({ key, reference: designator || key, models })
+        }
+        return groups
+    }
+
+    /** Read actual loaded placements after the final model finishes. */
+    modelGroups() {
+        return BoardStudio.modelGroups(
+            this.#runtime,
+            this.#description.components
+        )
+    }
+
+    /** Keep this visibility choice in the current scene and its PNG capture. */
+    setModelHidden(key, index, hidden) {
+        this.#runtime.setModelHidden(key, index, hidden)
+    }
+
     /** Reset the camera and fit all visible parts in the requested view. */
     preset(value = this.#preset) {
         this.#preset = value

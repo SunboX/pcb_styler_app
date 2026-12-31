@@ -327,7 +327,7 @@ export class AppController {
     /**
      * Reports each opened board before it is shown. The returned settings,
      * such as those of a link, become part of the same update.
-     * @param {(board: { source?: object, sourceFileName: string, footprints: object[] }) => object | null} callback
+     * @param {(board: { source?: object, sourceFileName: string, solderMaskColor?: string, footprints: object[] }) => object | null} callback
      * @returns {void}
      */
     bindOpened(callback) {
@@ -358,6 +358,7 @@ export class AppController {
                 ...this.#opened?.({
                     source,
                     sourceFileName: result.sourceFileName,
+                    solderMaskColor: result.board?.solderMaskColor,
                     footprints: summarizeFootprints(result.board)
                 }),
                 // Only parsed source files can supply the board or binary models.

@@ -154,6 +154,18 @@ stored colors stay unchanged. `CoveredCopper` follows the internal formula of
 colors. A test compares both results. Fixed profiles ignore the setting because
 they identify the copper layers by color.
 
+The loader forwards the KiCad toolkit's CircuitJSON `solder_mask_color`
+to `StudioSettings`. A fresh board with an authored mask starts with
+independent 3D materials, including covered copper. Explicit schemes and
+saved project settings take precedence. The file color action restores the
+authored materials for either format.
+
+`StudioModels` lists the placements returned by the viewer at completion.
+The component key and model index identify a placement, even when two
+filenames match. The viewer owns visibility for the active scene. The
+current PNG captures the visible geometry. The standalone assembly worker
+and project archive still receive the complete model set.
+
 `StudioTabs` keeps the 2D canvas mounted and loads `BoardStudio` dynamically.
 `BoardScene` reuses the parsed board. For KiCad it passes the toolkit's
 CircuitJSON projection to the same 3D adapter as ECAD Forge. This keeps

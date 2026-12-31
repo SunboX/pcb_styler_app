@@ -14,6 +14,18 @@ export class CoveredCopper {
     static #GREY = [0x9c, 0x9c, 0x9c]
     static #FULL_TINT_GAP = 48
 
+    /** Convert a physical #rrggbb mask into the visible face color in the viewer. */
+    static surface(mask) {
+        return mask.replace(
+            /[0-9a-f]{2}/gi,
+            /** Apply the same darkening to each channel. */
+            (channel) =>
+                Math.round(parseInt(channel, 16) * CoveredCopper.#FACE_SHADE)
+                    .toString(16)
+                    .padStart(2, '0')
+        )
+    }
+
     /**
      * Resolves the color of tracks and pours below the visible mask color.
      * @param {string} surface Mask color as #rrggbb.

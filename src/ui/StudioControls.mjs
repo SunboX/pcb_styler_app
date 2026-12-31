@@ -96,7 +96,7 @@ export class StudioControls {
             .join('')
         return `<section class="control-group palette-choice studio-presets">
             <div class="scheme-options">${this.schemes('3d')}
-            <button type="button" class="button button-secondary" data-studio-action="file" hidden>${this.#icon('color-swatch')}${this.#text('Use PcbDoc colors', 'PcbDoc-Farben laden')}</button>
+            <button type="button" class="button button-secondary" data-studio-action="file" hidden>${this.#icon('color-swatch')}${this.#text('Use board colors', 'Platinenfarben laden')}</button>
             <button type="button" class="button button-secondary" data-studio-action="forge" hidden>${this.#icon('color-swatch')}${this.#text('ECAD Forge green', 'ECAD Forge Grün')}</button>
             </div>
             ${this.#toggle('linked', 'Link with 2D', 'Mit 2D koppeln')}</section>
@@ -106,6 +106,11 @@ export class StudioControls {
             <section class="control-group">
                 ${this.#toggle('components', 'Show components', 'Bauteile anzeigen')}
                 ${this.#toggle('solder', 'Show solder', 'Lötzinn anzeigen')}
+                <fieldset id="studioModels" hidden>
+                    <legend>${this.#text('Individual models', 'Einzelne Modelle')}</legend>
+                    <div data-model-list></div>
+                    <small>${this.#text('Applies to this view and PNG only.', 'Gilt nur für diese Ansicht und PNG.')}</small>
+                </fieldset>
             </section>`
     }
 
